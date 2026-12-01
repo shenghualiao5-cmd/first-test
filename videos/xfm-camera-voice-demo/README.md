@@ -1,10 +1,11 @@
-# XFM-GXCMEMS-MIC-CAMERA&VOICE 2/4/6/8MIC 硬件动画演示视频
+# XFM-GXCMEMS-MIC-CAMERA&VOICE 2/4/6/8MIC 硬件动画演示视频（翰洁鑫科技）
 
-本目录包含基于 `XFM-GXCMEMS-MIC-CAMERA&VOICE`（Bothlent 鱼亮科技 2/4/6/8 麦全栈音视频声卡）规格书制作的 1080p 3D 硬件动画演示视频（面向中国大陆抖音/技术宣讲风格，全程简体中文与标准普通话拟真配音）。
+本目录包含基于 `XFM-GXCMEMS-MIC-CAMERA&VOICE`（翰洁鑫科技 2/4/6/8 麦全栈音视频声卡）规格书制作的 1080p 3D 硬件动画演示视频（面向中国大陆抖音/技术宣讲风格，全程简体中文与标准普通话拟真配音）。
 
 ## 文件说明
 
-- `XFM_GXCMEMS_CAMERA_VOICE_demo.mp4`：1920×1080 横屏 30 fps（H.264 `yuv420p` BT.709 + AAC 48 kHz 立体声）完整成片。
+- `XFM_GXCMEMS_CAMERA_VOICE_demo_v01.mp4`：**v01 迭代版** — 1920×1080 横屏 30 fps（H.264 `yuv420p` BT.709 + AAC 48 kHz 立体声），右上角统一展示「翰洁鑫」品牌标识，语音、标题与字幕全面更新为「翰洁鑫科技」，并优化 CN1/CN2/CN4/CN5/CN6 接口针数配音断句防歧义。
+- `XFM_GXCMEMS_CAMERA_VOICE_demo.mp4`：初版归档。
 
 ## 核心亮点（12 幕高动态拆解）
 
