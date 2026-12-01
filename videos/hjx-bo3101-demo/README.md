@@ -1,10 +1,11 @@
-# HJX-BO3101-GXDMIC-LYCX-MB-1 硬件动画演示视频
+# HJX-BO3101-GXDMIC-LYCX-MB-1 硬件动画演示视频（翰洁鑫科技）
 
 本目录包含基于 `HJX-BO3101-GXDMIC-LYCX-MB-1` 硬件数据手册制作的 1080p 3D 硬件动画演示视频（面向中国大陆抖音/技术宣讲风格，全程简体中文与标准普通话拟真配音）。
 
 ## 文件说明
 
-- `HJX_BO3101_hardware_demo.mp4`：1920×1080 横屏 30 fps（H.264 `yuv420p` BT.709 + AAC 48 kHz 立体声）完整成片。
+- `HJX_BO3101_hardware_demo_v01.mp4`：**v01 迭代版** — 1920×1080 横屏 30 fps（H.264 `yuv420p` BT.709 + AAC 48 kHz 立体声），右上角统一展示「翰洁鑫」品牌标识，开篇及收尾完整融入「翰洁鑫科技」品牌介绍。
+- `HJX_BO3101_hardware_demo.mp4`：初版归档。
 
 ## 视频核心亮点（12 幕高动态拆解）
 
