@@ -1,1158 +1,587 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>鹈鹕骑自行车 · 海边骑行</title>
-<meta name="theme-color" content="#eff7f5" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>鹈鹕骑自行车 · 沿海公路</title>
+<meta name="description" content="一只鹈鹕骑着黄色自行车，从清晨骑到深夜。鱼跃出水面时点一下，它会张嘴接住。">
+<link rel="icon" href="data:,">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    background: #eff7f5;
-    color: #153e47;
-    font-family: "Source Sans 3", "PingFang SC", "Microsoft YaHei", sans-serif;
-  }
-  main {
-    max-width: 1080px;
-    margin: 0 auto;
-    padding: clamp(22px, 5vw, 64px) clamp(12px, 3.5vw, 40px);
-  }
-  h1 {
-    margin: 0 0 0.55em;
-    font-size: clamp(1.65rem, 4vw, 3rem);
-    letter-spacing: 0.02em;
-    line-height: 1.25;
-  }
-  .stage-wrap {
-    border-radius: 18px;
+  :root { --ink: #0b2a3a; --cream: #fdf6e6; --coal: #1d2733; --yellow: #f7cf2e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
     overflow: hidden;
-    border: 1px solid #b5cec8;
-    background: #fff;
-    box-shadow: 0 12px 32px rgba(25, 79, 79, 0.08);
+    background: #5aa6c9;
+    color: var(--ink);
+    font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   }
-  .canvas-box {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 16 / 9;
-    min-height: 270px;
-    overflow: hidden;
-    background: #87ceeb;
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; touch-action: manipulation; }
+  header {
+    position: fixed; pointer-events: none;
+    top: calc(env(safe-area-inset-top) + clamp(16px, 4vh, 40px));
+    left: calc(env(safe-area-inset-left) + clamp(16px, 4vw, 56px));
+    right: 16px;
+    transition: color .6s;
   }
-  canvas {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    display: block;
-    width: auto;
-    height: 100%;
-    aspect-ratio: 16 / 9;
-    cursor: pointer;
-  }
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 14px clamp(12px, 2vw, 22px);
-    border-top: 1px solid #d0dcd8;
-  }
-  .btn-group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
+  h1 { margin: 0; font-size: clamp(28px, 4.6vw, 60px); line-height: 1.1; font-weight: 800; letter-spacing: .02em; }
+  header p { margin: 8px 0 0; font-size: 16px; line-height: 1.55; max-width: 21em; }
+  #count { font-weight: 700; }
+  #panel {
+    position: fixed; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    left: calc(env(safe-area-inset-left) + clamp(12px, 4vw, 56px));
+    right: calc(env(safe-area-inset-right) + clamp(12px, 4vw, 56px));
+    bottom: calc(env(safe-area-inset-bottom) + 18px);
   }
   button {
-    appearance: none;
-    border: 1px solid #b8cfc9;
-    background: #fff;
-    color: #16414b;
-    min-height: 44px;
-    padding: 0.45em 0.9em;
-    border-radius: 9px;
-    font: inherit;
-    font-size: 0.94rem;
-    cursor: pointer;
-    transition: background 0.15s, transform 0.1s;
+    min-height: 44px; padding: 0 18px; border: 2px solid var(--coal); border-radius: 6px;
+    background: var(--cream); color: var(--coal); font: inherit; font-size: 16px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
   }
-  button:hover {
-    background: #e8f4f1;
+  button:hover { background: #fff; }
+  button:active { transform: translateY(1px); }
+  button[aria-pressed="true"] { background: var(--yellow); }
+  .pair { display: flex; }
+  .pair button:first-child { border-radius: 6px 0 0 6px; }
+  .pair button:last-child { border-radius: 0 6px 6px 0; margin-left: -2px; }
+  .time {
+    display: flex; align-items: center; gap: 12px; flex: 1 1 260px; max-width: 460px; min-height: 44px;
+    margin-left: auto; padding: 0 14px; border: 2px solid var(--coal); border-radius: 6px;
+    background: var(--cream); color: var(--coal); font-size: 16px; font-weight: 600;
   }
-  button:focus-visible {
-    outline: 3px solid #d26914;
-    outline-offset: 2px;
+  .time output { font-variant-numeric: tabular-nums; min-width: 3.1em; text-align: right; }
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 40px; margin: 0; background: transparent; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 10px; border-radius: 5px;
+    background: linear-gradient(90deg, #14264a 0 18%, #f0a982 27%, #6cc0dc 38% 66%, #ff9a6b 78%, #4a3f78 84%, #14264a 91%);
   }
-  button:active {
-    transform: scale(0.96);
+  input[type=range]::-moz-range-track {
+    height: 10px; border-radius: 5px;
+    background: linear-gradient(90deg, #14264a 0 18%, #f0a982 27%, #6cc0dc 38% 66%, #ff9a6b 78%, #4a3f78 84%, #14264a 91%);
   }
-  button.active {
-    background: #176b6b;
-    border-color: #176b6b;
-    color: #ffffff;
-  }
-  .hint {
-    color: #49646a;
-    font-size: 0.88rem;
-  }
-  @media (max-width: 450px) {
-    .btn-group { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-    .controls { gap: 10px; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -7px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--coal); }
+  input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--coal); }
+  :focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px var(--coal); }
+  @media (max-width: 560px) {
+    #panel { gap: 8px; }
+    #panel button { padding: 0 12px; }
+    #btnBell, #btnPause { flex: 1; }
+    .time { flex-basis: 100%; max-width: none; }
   }
 </style>
 </head>
 <body>
-<main>
-<h1>鹈鹕骑自行车</h1>
-<div class="stage-wrap">
-  <div class="canvas-box">
-    <canvas id="scene" role="img" aria-label="一只白鹈鹕踩着自行车，沿着海边木栈道向前骑。">一只白鹈鹕在海边骑自行车。</canvas>
+<canvas id="scene" role="img" aria-label="一只白色鹈鹕骑着黄色自行车，沿着海边公路向前骑，身后的筐里装着它接到的鱼。"></canvas>
+<header id="head">
+  <h1>鹈鹕骑自行车</h1>
+  <p>鱼跃出水面时点一下画面，它会张嘴接住。<br><span id="count" aria-live="polite">筐里还没有鱼</span></p>
+</header>
+<div id="panel">
+  <div class="pair" role="group" aria-label="速度">
+    <button id="btnSlow" type="button" aria-pressed="true">慢慢骑</button>
+    <button id="btnFast" type="button" aria-pressed="false">冲刺</button>
   </div>
-  <div class="controls">
-    <div class="btn-group">
-      <button id="btnSlow" class="active">悠闲骑行</button>
-      <button id="btnFast">海风冲刺</button>
-      <button id="btnBell">按铃展翅</button>
-      <button id="btnPause">暂停</button>
-    </div>
-    <span class="hint">轻点画面，鹈鹕就会展翅。</span>
-  </div>
+  <button id="btnBell" type="button">按铃</button>
+  <button id="btnPause" type="button">暂停</button>
+  <label class="time"><span>时间</span>
+    <input id="clock" type="range" min="0" max="24" step="0.05" value="17.2" aria-label="一天中的时间">
+    <output id="clockText">17:12</output>
+  </label>
 </div>
-</main>
-
 <script>
-(function () {
-  const canvas = document.getElementById('scene');
-  const ctx = canvas.getContext('2d');
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const canvas = $('scene'), ctx = canvas.getContext('2d'), panel = $('panel');
+  const TAU = Math.PI * 2;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, u) => a + (b - a) * u;
+  const ease = u => u * u * (3 - 2 * u);
+  const hash = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
-  // Logical coordinate system (16:9)
-  const W = 960;
-  const H = 540;
-
+  /* ---------- view: y = 0 is where the tyres touch the road, up is negative ---------- */
+  const view = { s: 1, L: 0, R: 0, T: 0, B: 0, ox: 0, oy: 0, dpr: 1 };
+  const HORIZON = -150;
   function resize() {
-    const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cw = Math.max(300, Math.round(rect.width * dpr));
-    const ch = Math.max(180, Math.round(rect.height * dpr));
-    if (canvas.width !== cw || canvas.height !== ch) {
-      canvas.width = cw;
-      canvas.height = ch;
+    const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+    const below = panel.offsetHeight + 46;
+    const s = Math.max(0.5, Math.min((h - below) / 400, w / 326));
+    view.s = s; view.dpr = dpr;
+    view.ox = w < 700 ? w / 2 - 6 * s : w * 0.5 - 10 * s;
+    view.oy = h - below;
+    view.L = -view.ox / s; view.R = (w - view.ox) / s;
+    view.T = -view.oy / s; view.B = (h - view.oy) / s;
+  }
+
+  /* ---------- colour of the hour ---------- */
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mix = (a, b, u) => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * u);
+  const css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+  const NIGHT = ['#0d1b33', '#2a4470', '#203a5e', '#10233f', '#1d3152', '#14283b', '#263247', '#16264a', .46, '#1a3059'];
+  const HOURS = [
+    //        sky top    sky low    sea far    sea near   far hill   near land  road       ambient  amount  sky middle
+    [0, ...NIGHT], [4.8, ...NIGHT],
+    [6.3, '#6f8fb5', '#f9cdaa', '#d3b9b0', '#5b8a9c', '#8f95ad', '#5f7f74', '#7b7a86', '#e8a48c', .15, '#b9b0c4'],
+    [9, '#5fb4d6', '#dcf1ea', '#86cad0', '#2b8fa6', '#8fb9c4', '#5fa07a', '#8b929b', '#ffffff', 0, '#a0d7e4'],
+    [13, '#3aa0d4', '#c8eaef', '#62bfce', '#1580a0', '#7fb0c2', '#4f9a6c', '#8c939c', '#ffffff', 0, '#82cbe2'],
+    [17, '#5aa6c9', '#ffe2b0', '#a9c8b8', '#2f849a', '#8fa9ad', '#6b9a5f', '#938f93', '#ffb56b', .1, '#b4d3cc'],
+    [18.7, '#4b4f8c', '#ff9a6b', '#ec9a80', '#5a5a8c', '#7b5f8a', '#4f5f68', '#6b6076', '#d0604f', .2, '#b7607f'],
+    [20, '#1d2a55', '#7c5a86', '#5a5583', '#25386a', '#3b3f6c', '#25364f', '#3a3f5a', '#2b2f66', .38, '#43396f'],
+    [21.4, ...NIGHT], [24, ...NIGHT]
+  ].map(k => k.map((v, i) => typeof v === 'string' ? rgb(v) : v));
+  let pal = null, night = 0;
+  function setPalette(h) {
+    let i = 0;
+    while (i < HOURS.length - 2 && HOURS[i + 1][0] <= h) i++;
+    const a = HOURS[i], b = HOURS[i + 1], u = (h - a[0]) / (b[0] - a[0]);
+    const m = n => mix(a[n], b[n], u);
+    pal = { top: m(1), low: m(2), seaFar: m(3), seaNear: m(4), far: m(5), near: m(6), road: m(7), amb: m(8), k: lerp(a[9], b[9], u), mid: m(10) };
+    night = clamp(h < 12 ? (6.2 - h) / 1.4 : (h - 18.6) / 1.6, 0, 1);
+  }
+  const cache = {};
+  let lift = 0;
+  const lit = (hex, extra = 0) => css(mix(cache[hex] || (cache[hex] = rgb(hex)), pal.amb, clamp(pal.k + extra - lift * night, 0, 1)));
+
+  /* ---------- state ---------- */
+  let hour = 17.2, speed = 1, wantSpeed = 1, paused = false, t = 0, dist = 0, crank = 0.6;
+  let openT = 0, open = 0, bulge = 0, bell = 0, caught = 0, fish = null, nextFish = 2.2, shown = 0, look = 0;
+  const splashes = [], flown = new Map();
+
+  /* ---------- drawing helpers ---------- */
+  const fill = c => { ctx.fillStyle = c; ctx.fill(); };
+  const stroke = (c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); };
+  const disc = (x, y, r, c) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); fill(c); };
+  function line(pts, c, w) {
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); stroke(c, w);
+  }
+  function poly(pts, c) {
+    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); fill(c);
+  }
+  // A tube along a cubic curve whose width changes from w0 to w1.
+  function tube(p0, p1, p2, p3, w0, w1, c) {
+    const A = [], B = [], N = 18;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N, v = 1 - u, q = [0, 1].map(k => v * v * v * p0[k] + 3 * v * v * u * p1[k] + 3 * v * u * u * p2[k] + u * u * u * p3[k]);
+      const d = [0, 1].map(k => 3 * v * v * (p1[k] - p0[k]) + 6 * v * u * (p2[k] - p1[k]) + 3 * u * u * (p3[k] - p2[k]));
+      const l = Math.hypot(d[0], d[1]) || 1, w = lerp(w0, w1, ease(u)) / 2;
+      A.push([q[0] - d[1] / l * w, q[1] + d[0] / l * w]); B.unshift([q[0] + d[1] / l * w, q[1] - d[0] / l * w]);
     }
+    poly(A.concat(B), c);
   }
-  resize();
-  window.addEventListener('resize', resize);
-
-  // State
-  let speed = 1.0;        // 1.0 = leisure, 2.1 = sprint
-  let targetSpeed = 1.0;
-  let paused = false;
-  let t = 0;
-  let dist = 0;
-  let pedalAngle = 0;
-  let cheerTimer = 0;     // triggers wing flap + beak call + bell ring
-  let bellRipples = [];
-
-  // Static/looping scene elements
-  const clouds = [
-    { x: 110, y: 78, s: 1.05, v: 9 },
-    { x: 370, y: 54, s: 0.82, v: 6 },
-    { x: 640, y: 92, s: 1.25, v: 11 },
-    { x: 870, y: 62, s: 0.72, v: 7.5 },
-    { x: 1090, y: 84, s: 0.95, v: 8.5 }
-  ];
-
-  const gulls = [
-    { x: 240, y: 120, phase: 0.2, s: 0.9, v: 26 },
-    { x: 520, y: 95, phase: 1.8, s: 0.75, v: 32 },
-    { x: 760, y: 138, phase: 3.1, s: 0.85, v: 22 }
-  ];
-
-  const boats = [
-    { x: 210, y: 246, s: 0.85, color: '#ef4444', v: 7 },
-    { x: 720, y: 238, s: 0.65, color: '#f59e0b', v: 5 }
-  ];
-
-  // Beachgoers & props positioned along a 1500px repeating loop
-  const LOOP = 1500;
-  const palms = [120, 480, 890, 1260];
-  const umbrellas = [
-    { x: 190, y: 344, c1: '#ef4444', c2: '#ffffff', hasLounger: true },
-    { x: 660, y: 340, c1: '#0ea5e9', c2: '#fef08a', hasLounger: true },
-    { x: 1140, y: 346, c1: '#10b981', c2: '#ffffff', hasLounger: true }
-  ];
-
-  // Tourists: walkers, kite-flyer, photographer, swimmer
-  const tourists = [
-    { type: 'walker', x: 310, y: 368, shirt: '#f97316', shorts: '#1d4ed8', hair: '#27272a', dir: -1, phase: 0.4 },
-    { type: 'walker', x: 350, y: 372, shirt: '#ec4899', shorts: '#f8fafc', hair: '#78350f', dir: -1, phase: 1.9 },
-    { type: 'kite',   x: 520, y: 356, shirt: '#eab308', shorts: '#0f766e', hair: '#18181b', phase: 0.8 },
-    { type: 'photo',  x: 820, y: 366, shirt: '#6366f1', shorts: '#334155', hair: '#451a03', phase: 2.2 },
-    { type: 'walker', x: 980, y: 360, shirt: '#14b8a6', shorts: '#f59e0b', hair: '#1e293b', dir: 1, phase: 1.1 },
-    { type: 'swimmer',x: 430, y: 302, cap: '#f43f5e', phase: 0.5 },
-    { type: 'swimmer',x: 1050,y: 298, cap: '#38bdf8', phase: 2.7 },
-    { type: 'walker', x: 1350,y: 368, shirt: '#8b5cf6', shorts: '#e2e8f0', hair: '#292524', dir: -1, phase: 3.0 }
-  ];
-
-  // Controls
-  const btnSlow = document.getElementById('btnSlow');
-  const btnFast = document.getElementById('btnFast');
-  const btnBell = document.getElementById('btnBell');
-  const btnPause = document.getElementById('btnPause');
-
-  function triggerCheer() {
-    cheerTimer = 1.35;
-    bellRipples.push({ r: 8, alpha: 1 });
-    bellRipples.push({ r: 2, alpha: 0.85, delay: 0.14 });
+  // Calls fn(x, index) for every repeated object that is in view on a layer.
+  function repeat(step, rate, pad, fn) {
+    const off = dist * rate;
+    for (let i = Math.floor((view.L - pad + off) / step); i * step - off < view.R + pad; i++) fn(i * step - off, i);
   }
 
-  btnSlow.addEventListener('click', () => {
-    targetSpeed = 1.0;
-    paused = false;
-    btnSlow.classList.add('active');
-    btnFast.classList.remove('active');
-    btnPause.textContent = '暂停';
-  });
-  btnFast.addEventListener('click', () => {
-    targetSpeed = 2.15;
-    paused = false;
-    btnFast.classList.add('active');
-    btnSlow.classList.remove('active');
-    btnPause.textContent = '暂停';
-    triggerCheer();
-  });
-  btnBell.addEventListener('click', () => {
-    if (paused) { paused = false; btnPause.textContent = '暂停'; }
-    triggerCheer();
-  });
-  btnPause.addEventListener('click', () => {
-    paused = !paused;
-    btnPause.textContent = paused ? '继续' : '暂停';
-  });
-  canvas.addEventListener('click', () => {
-    if (paused) { paused = false; btnPause.textContent = '暂停'; }
-    triggerCheer();
-  });
-
-  // Helper: wrap x into [-120, LOOP - 120]
-  function wrapX(baseX, scroll) {
-    let x = (baseX - scroll) % LOOP;
-    if (x < -140) x += LOOP;
-    return x;
-  }
-
-  // 2-bone IK solver for pelican legs pedaling
-  function solveIK(hx, hy, px, py, L1, L2, bendDir) {
-    const dx = px - hx;
-    const dy = py - hy;
-    const d = Math.min(Math.hypot(dx, dy), L1 + L2 - 0.5);
-    const a = Math.atan2(dy, dx);
-    const cosAngle = Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d)));
-    const angle = Math.acos(cosAngle);
-    const kneeAngle = a + bendDir * angle;
-    return {
-      kx: hx + Math.cos(kneeAngle) * L1,
-      ky: hy + Math.sin(kneeAngle) * L1
-    };
-  }
-
-  function drawSkyAndSun() {
-    const sky = ctx.createLinearGradient(0, 0, 0, 260);
-    sky.addColorStop(0, '#0ea5e9');
-    sky.addColorStop(0.55, '#60a5fa');
-    sky.addColorStop(1, '#bae6fd');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, 260);
-
-    // Sun glow
-    const sx = 825, sy = 76;
-    const glow = ctx.createRadialGradient(sx, sy, 14, sx, sy, 98);
-    glow.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
-    glow.addColorStop(0.45, 'rgba(253, 224, 71, 0.38)');
-    glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 98, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Rotating rays
-    ctx.save();
-    ctx.translate(sx, sy);
-    ctx.rotate(t * 0.18);
-    ctx.strokeStyle = 'rgba(254, 240, 138, 0.55)';
-    ctx.lineWidth = 3;
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 12; i++) {
-      const ang = (i / 12) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(ang) * 38, Math.sin(ang) * 38);
-      ctx.lineTo(Math.cos(ang) * 54, Math.sin(ang) * 54);
-      ctx.stroke();
+  /* ---------- scenery ---------- */
+  function sky() {
+    const g = ctx.createLinearGradient(0, Math.min(view.T, -420), 0, HORIZON);
+    g.addColorStop(0, css(pal.top)); g.addColorStop(.55, css(pal.mid)); g.addColorStop(1, css(pal.low));
+    ctx.fillStyle = g; ctx.fillRect(view.L, view.T, view.R - view.L, HORIZON - view.T + 2);
+    const w = view.R - view.L, H = HORIZON - view.T;
+    if (night > 0) for (let i = 0; i < 90; i++) {
+      const a = night * (.35 + .6 * hash(i + 40)) * (.75 + .25 * Math.sin(t * 2 + i * 2.4));
+      disc(view.L + hash(i) * w, view.T + hash(i + 200) * H * .92, .6 + hash(i + 90) * 1.1, `rgba(255,246,220,${a})`);
     }
-    ctx.restore();
-
-    // Sun core
-    ctx.fillStyle = '#fef08a';
-    ctx.beginPath();
-    ctx.arc(sx, sy, 30, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  function drawCloud(x, y, s) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(s, s);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-    ctx.beginPath();
-    ctx.arc(0, 0, 24, 0, Math.PI * 2);
-    ctx.arc(24, -8, 28, 0, Math.PI * 2);
-    ctx.arc(54, -2, 24, 0, Math.PI * 2);
-    ctx.arc(74, 8, 17, 0, Math.PI * 2);
-    ctx.arc(-20, 8, 16, 0, Math.PI * 2);
-    ctx.fill();
-    // Soft bottom tint
-    ctx.fillStyle = 'rgba(186, 230, 253, 0.35)';
-    ctx.beginPath();
-    ctx.ellipse(27, 16, 56, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function drawSeagull(g) {
-    const gx = ((g.x - t * g.v) % (W + 120) + (W + 120)) % (W + 120) - 60;
-    const gy = g.y + Math.sin(t * 2.2 + g.phase) * 7;
-    const flap = Math.sin(t * 6.5 + g.phase) * 7;
-    ctx.save();
-    ctx.translate(gx, gy);
-    ctx.scale(g.s, g.s);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2.6;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-14, -flap);
-    ctx.quadraticCurveTo(-7, -7, 0, 0);
-    ctx.quadraticCurveTo(7, -7, 14, -flap);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawOceanAndWaves() {
-    // Distant island silhouette
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
-    ctx.beginPath();
-    ctx.moveTo(40, 246);
-    ctx.quadraticCurveTo(130, 212, 230, 246);
-    ctx.fill();
-
-    // Ocean body
-    const sea = ctx.createLinearGradient(0, 242, 0, 326);
-    sea.addColorStop(0, '#0284c7');
-    sea.addColorStop(0.55, '#06b6d4');
-    sea.addColorStop(1, '#67e8f9');
-    ctx.fillStyle = sea;
-    ctx.fillRect(0, 242, W, 86);
-
-    // Sunlight sparkles on ocean
-    ctx.fillStyle = 'rgba(254, 249, 195, 0.55)';
-    for (let i = 0; i < 16; i++) {
-      const sy = 250 + i * 4.2;
-      const spread = 12 + i * 3.8;
-      const ox = Math.sin(t * 2.4 + i * 1.7) * 10;
-      ctx.fillRect(825 - spread / 2 + ox, sy, spread, 2);
+    const day = (hour - 5.5) / 13.9;
+    if (day > 0 && day < 1) {
+      const x = lerp(view.L + w * .06, view.R - w * .1, day), y = HORIZON + 34 - Math.sin(day * Math.PI) * Math.min(H * .84, 330);
+      const warm = 1 - Math.sin(day * Math.PI), r = 26 + warm * 12;
+      const glow = ctx.createRadialGradient(x, y, r * .6, x, y, r * 4.6);
+      const gc = mix([255, 255, 250], [255, 206, 140], clamp(warm * 1.6, 0, 1));
+      glow.addColorStop(0, css(gc, .5)); glow.addColorStop(.45, css(gc, .16)); glow.addColorStop(1, css(gc, 0));
+      disc(x, y, r * 4.6, glow); disc(x, y, r, css(mix([255, 248, 214], [255, 196, 112], warm)));
     }
-
-    // Sailboats
-    boats.forEach(b => {
-      const bx = ((b.x - t * b.v) % (W + 160) + (W + 160)) % (W + 160) - 80;
-      const by = b.y + Math.sin(t * 2 + b.x) * 2;
-      ctx.save();
-      ctx.translate(bx, by);
-      ctx.scale(b.s, b.s);
-      // Hull
-      ctx.fillStyle = '#f8fafc';
-      ctx.beginPath();
-      ctx.moveTo(-22, 0);
-      ctx.lineTo(22, 0);
-      ctx.lineTo(15, 9);
-      ctx.lineTo(-16, 9);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = b.color;
-      ctx.fillRect(-17, 2, 34, 3);
-      // Sail
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.moveTo(0, -34);
-      ctx.lineTo(18, -2);
-      ctx.lineTo(0, -2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.9)';
-      ctx.beginPath();
-      ctx.moveTo(-2, -28);
-      ctx.lineTo(-15, -2);
-      ctx.lineTo(-2, -2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+    const m = ((hour + 24 - 19.2) % 24) / 10.4;
+    if (m < 1) {
+      const x = lerp(view.L + w * .1, view.R - w * .12, m), y = HORIZON + 26 - Math.sin(m * Math.PI) * Math.min(H * .78, 290);
+      const g2 = ctx.createRadialGradient(x, y, 12, x, y, 90);
+      g2.addColorStop(0, 'rgba(226,236,255,.28)'); g2.addColorStop(1, 'rgba(226,236,255,0)');
+      disc(x, y, 90, g2); disc(x, y, 20, '#f3eeda'); disc(x - 6, y - 4, 4, '#dfd9c4'); disc(x + 6, y + 6, 3, '#dfd9c4'); disc(x + 5, y - 8, 2, '#dfd9c4');
+    }
+    // Flat-bottomed clouds
+    const cc = css(mix(mix([255, 255, 255], pal.low, .32), pal.top, night * .72), .9);
+    repeat(330, .03, 160, (x0, i) => {
+      const x = x0 + hash(i) * 150, k = .7 + hash(i + 5) * .7, y = HORIZON - 110 - hash(i + 9) * Math.max(60, H - 190);
+      ctx.beginPath(); ctx.moveTo(x - 62 * k, y);
+      ctx.bezierCurveTo(x - 66 * k, y - 20 * k, x - 36 * k, y - 26 * k, x - 28 * k, y - 18 * k);
+      ctx.bezierCurveTo(x - 20 * k, y - 46 * k, x + 22 * k, y - 46 * k, x + 28 * k, y - 20 * k);
+      ctx.bezierCurveTo(x + 44 * k, y - 30 * k, x + 68 * k, y - 18 * k, x + 64 * k, y);
+      ctx.closePath(); fill(cc);
     });
+  }
 
-    // Swimmers in shallow water
-    tourists.filter(p => p.type === 'swimmer').forEach(p => {
-      const x = wrapX(p.x, dist * 0.35);
-      if (x < -40 || x > W + 40) return;
-      const bob = Math.sin(t * 3.2 + p.phase) * 2.5;
-      ctx.save();
-      ctx.translate(x, p.y + bob);
-      // Head + swim cap
-      ctx.fillStyle = '#fed7aa';
-      ctx.beginPath();
-      ctx.arc(0, -4, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = p.cap;
-      ctx.beginPath();
-      ctx.arc(0, -5, 5.8, Math.PI, 0);
-      ctx.fill();
-      // Splashing arm
-      const arm = Math.sin(t * 4.5 + p.phase) * 6;
-      ctx.strokeStyle = '#fed7aa';
-      ctx.lineWidth = 3;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(4, 0);
-      ctx.lineTo(12, -3 + arm * 0.5);
-      ctx.stroke();
-      // Water ripple
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(2, 2, 13 + Math.sin(t * 4 + p.phase) * 2, 3, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    });
+  function ridge(rate, h, seed, c) {
+    ctx.beginPath(); ctx.moveTo(view.L, HORIZON + 1);
+    for (let x = view.L; x <= view.R + 8; x += 8) ctx.lineTo(x, HORIZON + 1 - ridgeY(x + dist * rate, h, seed));
+    ctx.lineTo(view.R + 8, HORIZON + 1); ctx.closePath(); fill(c);
+  }
+  const ridgeY = (x, h, s) => Math.max(0, h * (.42 + .5 * Math.sin(x * .0041 + s) + .22 * Math.sin(x * .0113 + s * 2.3) + .07 * Math.sin(x * .031 + s)));
 
-    // Golden beach sand
-    const sand = ctx.createLinearGradient(0, 316, 0, 415);
-    sand.addColorStop(0, '#fde68a');
-    sand.addColorStop(0.45, '#fcd34d');
-    sand.addColorStop(1, '#f59e0b');
-    ctx.fillStyle = sand;
-    ctx.fillRect(0, 316, W, 98);
-
-    // Animated foamy shoreline waves
-    for (let layer = 0; layer < 2; layer++) {
-      const waveY = 316 + layer * 8 + Math.sin(t * 2.1 + layer * 1.5) * 4.5;
-      ctx.fillStyle = layer === 0 ? 'rgba(103, 232, 249, 0.72)' : 'rgba(255, 255, 255, 0.85)';
-      ctx.beginPath();
-      ctx.moveTo(0, 304);
-      for (let x = 0; x <= W + 40; x += 40) {
-        const y = waveY + Math.sin((x + dist * 0.45) * 0.025 + t * 2.6 + layer) * 5;
-        ctx.lineTo(x, y);
+  function coast() {
+    ridge(.02, 46, 1.2, css(mix(pal.far, pal.low, .45)));
+    const c = css(pal.far);
+    ridge(.05, 30, 4.1, c);
+    // Lighthouse on its own rock
+    repeat(1500, .05, 420, (x0) => {
+      const x = x0 + 190, y = HORIZON;
+      ctx.beginPath(); ctx.moveTo(x - 70, y + 1); ctx.quadraticCurveTo(x - 30, y - 26, x, y - 24); ctx.quadraticCurveTo(x + 34, y - 24, x + 62, y + 1); fill(c);
+      if (night > .05) {
+        const a = t * .7, reach = 380 * Math.cos(a), wide = 16 + 20 * Math.abs(Math.sin(a));
+        const g = ctx.createLinearGradient(x, 0, x + reach, 0);
+        g.addColorStop(0, `rgba(255,240,180,${.5 * night})`); g.addColorStop(1, 'rgba(255,240,180,0)');
+        poly([[x, y - 77], [x + reach, y - 77 - wide], [x + reach, y - 77 + wide]], g);
       }
-      ctx.lineTo(W, 304);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
-
-  function drawPalmTree(x, baseY) {
-    const sway = Math.sin(t * 1.8 + x * 0.02) * 8;
-    ctx.save();
-    ctx.translate(x, baseY);
-    // Trunk
-    ctx.strokeStyle = '#92400e';
-    ctx.lineWidth = 12;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(-14 + sway * 0.3, -60, -8 + sway, -122);
-    ctx.stroke();
-
-    // Trunk rings
-    ctx.strokeStyle = '#78350f';
-    ctx.lineWidth = 2;
-    for (let i = 1; i <= 5; i++) {
-      const f = i / 6;
-      const tx = (-10 + sway * 0.6) * f;
-      const ty = -122 * f;
-      ctx.beginPath();
-      ctx.moveTo(tx - 5, ty);
-      ctx.lineTo(tx + 5, ty + 2);
-      ctx.stroke();
-    }
-
-    // Fronds
-    ctx.translate(-8 + sway, -122);
-    const frondAngles = [-2.5, -1.9, -1.2, -0.45, 0.15, 0.7];
-    frondAngles.forEach((ang, idx) => {
-      const a = ang + Math.sin(t * 2.2 + idx) * 0.06;
-      ctx.save();
-      ctx.rotate(a);
-      ctx.fillStyle = idx % 2 === 0 ? '#16a34a' : '#22c55e';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(26, -15, 58, 6);
-      ctx.quadraticCurveTo(28, -2, 0, 4);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      poly([[x - 8, y - 22], [x + 8, y - 22], [x + 5, y - 70], [x - 5, y - 70]], lit('#fbf3e3'));
+      poly([[x - 7.2, y - 34], [x + 7.2, y - 34], [x + 6.3, y - 48], [x - 6.3, y - 48]], lit('#d9503f'));
+      ctx.fillStyle = lit('#2c3a48'); ctx.fillRect(x - 8, y - 72, 16, 3);
+      ctx.fillStyle = night > .05 ? '#fff0b4' : lit('#cfe3e6'); ctx.fillRect(x - 4, y - 81, 8, 9);
+      poly([[x - 7, y - 81], [x + 7, y - 81], [x, y - 89]], lit('#d9503f'));
     });
-
-    // Coconuts
-    ctx.fillStyle = '#713f12';
-    ctx.beginPath();
-    ctx.arc(-3, 5, 4.5, 0, Math.PI * 2);
-    ctx.arc(4, 6, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
   }
 
-  function drawUmbrella(u, x) {
-    ctx.save();
-    ctx.translate(x, u.y);
-    // Shadow
-    ctx.fillStyle = 'rgba(180, 83, 9, 0.22)';
-    ctx.beginPath();
-    ctx.ellipse(4, 16, 36, 9, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Beach lounger + relaxing tourist
-    if (u.hasLounger) {
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(-26, 14);
-      ctx.lineTo(14, 14);
-      ctx.lineTo(26, 2);
-      ctx.stroke();
-      // Person resting
-      ctx.fillStyle = '#fdba74';
-      ctx.beginPath();
-      ctx.arc(17, 1, 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#fb7185';
-      ctx.lineWidth = 5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-12, 11);
-      ctx.lineTo(11, 10);
-      ctx.stroke();
-    }
-
-    // Pole
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, 15);
-    ctx.lineTo(-4, -30);
-    ctx.stroke();
-
-    // Canopy
-    ctx.save();
-    ctx.translate(-4, -30);
-    ctx.rotate(-0.12);
-    ctx.fillStyle = u.c1;
-    ctx.beginPath();
-    ctx.arc(0, 4, 34, Math.PI, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = u.c2;
-    ctx.beginPath();
-    ctx.moveTo(0, -30);
-    ctx.quadraticCurveTo(-12, -12, -14, 4);
-    ctx.lineTo(14, 4);
-    ctx.quadraticCurveTo(12, -12, 0, -30);
-    ctx.fill();
-    ctx.restore();
-    ctx.restore();
-  }
-
-  function drawTourist(p) {
-    if (p.type === 'swimmer') return;
-    const extraWalk = p.type === 'walker' ? t * 18 * p.dir : 0;
-    const x = wrapX(p.x + extraWalk, dist * 0.55);
-    if (x < -60 || x > W + 60) return;
-
-    const waving = cheerTimer > 0 && Math.abs(x - 420) < 280;
-    ctx.save();
-    ctx.translate(x, p.y);
-
-    // Shadow
-    ctx.fillStyle = 'rgba(180, 83, 9, 0.22)';
-    ctx.beginPath();
-    ctx.ellipse(0, 18, 12, 4, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Legs
-    const stride = p.type === 'walker' ? Math.sin(t * 5.2 + p.phase) * 7 : 0;
-    ctx.strokeStyle = '#fdba74';
-    ctx.lineWidth = 3.5;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-3, 5);
-    ctx.lineTo(-4 - stride, 17);
-    ctx.moveTo(3, 5);
-    ctx.lineTo(4 + stride, 17);
-    ctx.stroke();
-
-    // Shorts
-    ctx.fillStyle = p.shorts;
-    ctx.fillRect(-6, -1, 12, 8);
-
-    // Torso
-    ctx.fillStyle = p.shirt;
-    ctx.beginPath();
-    ctx.roundRect(-7, -16, 14, 16, 4);
-    ctx.fill();
-
-    // Head
-    ctx.fillStyle = '#fed7aa';
-    ctx.beginPath();
-    ctx.arc(0, -23, 6.5, 0, Math.PI * 2);
-    ctx.fill();
-    // Hair / sun hat
-    ctx.fillStyle = p.hair;
-    ctx.beginPath();
-    ctx.arc(0, -25, 6.6, Math.PI, 0);
-    ctx.fill();
-
-    // Arms
-    ctx.strokeStyle = '#fdba74';
-    ctx.lineWidth = 3;
-    if (waving) {
-      const waveAng = Math.sin(t * 14) * 5;
-      ctx.beginPath();
-      ctx.moveTo(6, -12);
-      ctx.lineTo(14, -24 + waveAng);
-      ctx.moveTo(-6, -12);
-      ctx.lineTo(-11, -3);
-      ctx.stroke();
-    } else if (p.type === 'kite') {
-      // Holding kite string
-      ctx.beginPath();
-      ctx.moveTo(6, -12);
-      ctx.lineTo(14, -20);
-      ctx.moveTo(-6, -12);
-      ctx.lineTo(-10, -2);
-      ctx.stroke();
-
-      // Kite in sky
-      const kx = 54 + Math.sin(t * 2.5 + p.phase) * 14;
-      const ky = -135 + Math.cos(t * 3.1 + p.phase) * 10;
-      ctx.strokeStyle = 'rgba(255,255,255,0.7)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.moveTo(14, -20);
-      ctx.quadraticCurveTo(32, -65, kx, ky);
-      ctx.stroke();
-
-      // Kite diamond
-      ctx.save();
-      ctx.translate(kx, ky);
-      ctx.rotate(0.28 + Math.sin(t * 3) * 0.12);
-      ctx.fillStyle = '#f43f5e';
-      ctx.beginPath();
-      ctx.moveTo(0, -14);
-      ctx.lineTo(10, 0);
-      ctx.lineTo(0, 14);
-      ctx.lineTo(-10, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#facc15';
-      ctx.beginPath();
-      ctx.moveTo(0, -14);
-      ctx.lineTo(10, 0);
-      ctx.lineTo(0, 0);
-      ctx.closePath();
-      ctx.fill();
-      // Kite tail
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(0, 14);
-      ctx.bezierCurveTo(-8, 26, 10, 34, -4, 46);
-      ctx.stroke();
-      ctx.restore();
-    } else if (p.type === 'photo') {
-      // Holding camera/phone toward pelican
-      ctx.beginPath();
-      ctx.moveTo(-6, -12);
-      ctx.lineTo(-14, -17);
-      ctx.moveTo(6, -12);
-      ctx.lineTo(-10, -16);
-      ctx.stroke();
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(-18, -21, 7, 5);
-      // Occasional flash
-      if (Math.sin(t * 2.6 + p.phase) > 0.94) {
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.beginPath();
-        ctx.arc(-18, -19, 8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else {
-      ctx.beginPath();
-      ctx.moveTo(-6, -12);
-      ctx.lineTo(-10 + stride * 0.6, -2);
-      ctx.moveTo(6, -12);
-      ctx.lineTo(10 - stride * 0.6, -2);
-      ctx.stroke();
-    }
-
-    ctx.restore();
-  }
-
-  function drawBoardwalk() {
-    // Low coastal wall & wooden railing
-    ctx.fillStyle = '#e2e8f0';
-    ctx.fillRect(0, 398, W, 14);
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(0, 409, W, 5);
-
-    // Railing posts scrolling at 0.85x foreground speed
-    const postSpacing = 96;
-    const offset = (dist * 0.85) % postSpacing;
-    ctx.fillStyle = '#94a3b8';
-    for (let x = -offset; x < W + postSpacing; x += postSpacing) {
-      ctx.fillRect(x, 384, 7, 16);
-    }
-    ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(0, 382, W, 4);
-
-    // Bike path asphalt
-    const road = ctx.createLinearGradient(0, 412, 0, H);
-    road.addColorStop(0, '#64748b');
-    road.addColorStop(1, '#475569');
-    ctx.fillStyle = road;
-    ctx.fillRect(0, 412, W, H - 412);
-
-    // Coastal terracotta bike lane stripe
-    ctx.fillStyle = '#e07a5f';
-    ctx.fillRect(0, 424, W, 82);
-
-    // Scrolling dashed center line
-    const dashStep = 76;
-    const dashOffset = dist % dashStep;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
-    for (let x = -dashOffset; x < W + dashStep; x += dashStep) {
-      ctx.fillRect(x, 463, 38, 4);
-    }
-
-    // Curb edge
-    ctx.fillStyle = '#f1f5f9';
-    ctx.fillRect(0, 506, W, 6);
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(0, 512, W, H - 512);
-  }
-
-  function drawWheel(cx, cy, r, rot) {
-    ctx.save();
-    ctx.translate(cx, cy);
-    // Tire
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 9;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Rim
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(0, 0, r - 4, 0, Math.PI * 2);
-    ctx.stroke();
-
-    // Spokes
-    ctx.strokeStyle = 'rgba(226, 232, 240, 0.85)';
-    ctx.lineWidth = 1.6;
-    for (let i = 0; i < 8; i++) {
-      const a = rot + (i / 8) * Math.PI * 2;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a) * (r - 5), Math.sin(a) * (r - 5));
-      ctx.stroke();
-    }
-
-    // Hub
-    ctx.fillStyle = '#f59e0b';
-    ctx.beginPath();
-    ctx.arc(0, 0, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Paths are in saddle-relative coordinates. The wing and jaw have their
-  // own pivots, so ringing the bell can move them without redrawing the art.
-  const plumage = '#fff9e9';
-  const featherShadow = '#d9e4de';
-  const outline = '#344c52';
-  const bird = {
-    tail: new Path2D('M -27 -24 Q -41 -31 -66 -34 Q -63 -24 -53 -20 L -63 -21 Q -52 -11 -31 -8 Z'),
-    farWing: new Path2D('M -5 -40 C 19 -50 40 -22 67 -11 Q 72 -9 68 -6 Q 59 -2 49 -8 C 28 -11 9 -16 -10 -21 Z'),
-    body: new Path2D('M -52 -29 C -39 -31 -23 -44 -7 -46 C 10 -50 24 -41 24 -28 C 25 -12 12 4 -8 7 C -26 10 -45 -2 -52 -29 Z'),
-    neck: new Path2D('M -12 -38 C -15 -50 -5 -62 2 -72 C 7 -80 4 -85 3 -89 L -5 -86 Q -4 -91 3 -97 L -4 -95 Q 5 -108 18 -108 C 28 -109 36 -104 37 -96 C 39 -87 27 -81 23 -76 C 14 -64 7 -55 15 -48 C 31 -37 26 -21 16 -16 Q 8 -10 1 -14'),
-    neckShade: new Path2D('M 24 -80 C 17 -70 3 -53 13 -45 Q 24 -38 23 -28 C 28 -43 12 -45 16 -57 Q 20 -68 29 -79 Z'),
-    jaw: new Path2D('M 0 2 Q 28 5 83 12 C 68 21 53 34 35 34 C 17 34 7 23 -2 9 Q -6 5 0 2 Z'),
-    jawShade: new Path2D('M 8 15 C 24 37 47 32 70 18 Q 49 39 30 32 Q 16 29 8 15 Z'),
-    upperBill: new Path2D('M 0 -3 Q 23 -5 77 6 Q 87 7 86 12 L 82 16 Q 81 12 77 12 Q 31 8 -1 6 Q -5 2 0 -3 Z'),
-    wing: new Path2D('M 1 -5 C -14 -16 -36 -3 -59 -1 L -54 5 L -61 6 Q -49 16 -29 18 C -12 20 3 12 5 4 Q 6 -2 1 -5 Z'),
-    primaries: new Path2D('M -26 7 Q -43 5 -59 -1 L -54 5 L -61 6 Q -50 15 -34 17 L -41 11 L -29 14 L -35 9 Z'),
-    wingLines: new Path2D('M -8 3 Q -18 9 -28 8 M -9 8 Q -19 14 -27 13'),
-    foot: new Path2D('M -4 -6 Q -1 -8 2 -6 L 11 -6 L 9 -3 L 15 -2 L 11 0 L 15 3 Q 7 3 0 1 Q -6 0 -4 -6 Z')
-  };
-
-  function paintBirdPart(path, color, edge = outline, width = 1.5) {
-    ctx.fillStyle = color;
-    ctx.fill(path);
-    if (edge) {
-      ctx.strokeStyle = edge;
-      ctx.lineWidth = width;
-      ctx.stroke(path);
-    }
-  }
-
-  function drawWebbedFoot(x, y, color) {
-    ctx.save();
-    ctx.translate(x, y - 2);
-    paintBirdPart(bird.foot, color, '#8e593b', 1.2);
-    ctx.restore();
-  }
-
-  function drawPelican(hipX, hipY, cheerAmt) {
-    ctx.save();
-    ctx.translate(hipX, hipY);
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-
-    paintBirdPart(bird.tail, featherShadow);
-    paintBirdPart(bird.farWing, '#bccdc8');
-    paintBirdPart(bird.body, plumage);
-
-    ctx.save();
-    ctx.translate(0, -38);
-    ctx.rotate(-cheerAmt * 0.10 + Math.sin(pedalAngle * 2) * 0.012);
-    ctx.translate(0, 38);
-    paintBirdPart(bird.neck, plumage);
-    paintBirdPart(bird.neckShade, featherShadow, null);
-
-    // The long straight bill rests on a flexible orange fishing pouch.
-    ctx.save();
-    ctx.translate(32, -94);
-    ctx.save();
-    ctx.rotate(cheerAmt * 0.10);
-    paintBirdPart(bird.jaw, '#ffad61', '#8e593b');
-    paintBirdPart(bird.jawShade, '#ef8452', null);
-    ctx.restore();
-    paintBirdPart(bird.upperBill, '#ffcf72', '#8e593b');
-    ctx.strokeStyle = '#ffe8ab';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(8, 0);
-    ctx.quadraticCurveTo(35, 0, 66, 6);
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.fillStyle = '#f9c885';
-    ctx.beginPath();
-    ctx.ellipse(28, -97, 6, 5.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#233b43';
-    ctx.beginPath();
-    ctx.arc(29.3, -97.5, 3.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'white';
-    ctx.beginPath();
-    ctx.arc(30.1, -98.7, 1.0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    // The far wing steers while the near wing lifts when the bell rings.
-    ctx.translate(4, -31);
-    ctx.rotate(cheerAmt * (1.2 + 0.12 * Math.sin(t * 16)));
-    paintBirdPart(bird.wing, '#e8eee8');
-    paintBirdPart(bird.primaries, outline, null);
-    ctx.strokeStyle = '#9aafa9';
-    ctx.lineWidth = 1.4;
-    ctx.stroke(bird.wingLines);
-    ctx.restore();
-  }
-
-  function drawPelicanAndBike() {
-    const bx = 467;
-    const scale = 1.48;
-    const by = 496 - 40 * scale;
-    const bob = Math.sin(pedalAngle * 2) * 1.3;
-    const cheerAmt = Math.sin((cheerTimer / 1.35) * Math.PI);
-
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
-    ctx.beginPath();
-    ctx.ellipse(bx + 4, 495, 92 * scale, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.save();
-    ctx.translate(bx, by + bob);
-    ctx.scale(scale, scale);
-
-    // Key bike coordinates (relative to bx, by)
-    const rearX = -62, rearY = 4;
-    const frontX = 68, frontY = 4;
-    const bbX = -6, bbY = 6;       // bottom bracket (crank center)
-    const seatX = -32, seatY = -56;
-    const headTopX = 44, headTopY = -60;
-    const handleX = 34, handleY = -74;
-    const crankR = 17;
-
-    // Pedal positions (left = back, right = front)
-    const pBackX = bbX + Math.cos(pedalAngle + Math.PI) * crankR;
-    const pBackY = bbY + Math.sin(pedalAngle + Math.PI) * crankR;
-    const pFrontX = bbX + Math.cos(pedalAngle) * crankR;
-    const pFrontY = bbY + Math.sin(pedalAngle) * crankR;
-
-    // Hip of pelican on saddle
-    const hipX = seatX - 2;
-    const hipY = seatY - 12;
-
-    // Back leg pedals behind the bicycle frame.
-    const backKnee = solveIK(hipX, hipY, pBackX, pBackY, 50, 50, -1);
-    ctx.strokeStyle = '#bb7c58';
-    ctx.lineWidth = 6.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(hipX, hipY);
-    ctx.lineTo(backKnee.kx, backKnee.ky);
-    ctx.lineTo(pBackX, pBackY);
-    ctx.stroke();
-
-    // Back pedal
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(bbX, bbY);
-    ctx.lineTo(pBackX, pBackY);
-    ctx.stroke();
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(pBackX - 7, pBackY - 2, 14, 4);
-
-    drawWebbedFoot(pBackX, pBackY, '#d58b61');
-
-    // 2. Wheels
-    const wheelRot = dist / 35;
-    drawWheel(rearX, rearY, 34, wheelRot);
-    drawWheel(frontX, frontY, 34, wheelRot);
-
-    // 3. Bicycle Frame (bright coastal teal-red cruiser)
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 5.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    // Rear triangle
-    ctx.moveTo(rearX, rearY);
-    ctx.lineTo(bbX, bbY);
-    ctx.lineTo(seatX, seatY + 12);
-    ctx.lineTo(rearX, rearY);
-    // Main triangle
-    ctx.moveTo(bbX, bbY);
-    ctx.lineTo(headTopX + 4, headTopY + 14);
-    ctx.moveTo(seatX, seatY + 12);
-    ctx.lineTo(headTopX + 2, headTopY + 6);
-    // Front fork
-    ctx.moveTo(headTopX, headTopY);
-    ctx.lineTo(frontX, frontY);
-    ctx.stroke();
-
-    // Rear rack + little beach towel
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(rearX - 18, -32);
-    ctx.lineTo(seatX - 4, -32);
-    ctx.lineTo(rearX, rearY);
-    ctx.stroke();
-    // Rolled beach towel on rack
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath();
-    ctx.roundRect(rearX - 16, -42, 26, 11, 5);
-    ctx.fill();
-    ctx.fillStyle = '#fef08a';
-    ctx.fillRect(rearX - 10, -42, 5, 11);
-    ctx.fillRect(rearX, -42, 5, 11);
-
-    // Seatpost & saddle
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(seatX, seatY + 12);
-    ctx.lineTo(seatX - 3, seatY);
-    ctx.stroke();
-    ctx.fillStyle = '#78350f';
-    ctx.beginPath();
-    ctx.ellipse(seatX - 3, seatY, 15, 5.5, -0.05, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Handlebar stem & bars
-    ctx.strokeStyle = '#cbd5e1';
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.moveTo(headTopX, headTopY);
-    ctx.lineTo(headTopX - 4, handleY);
-    ctx.lineTo(handleX, handleY);
-    ctx.stroke();
-    // Grip
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(handleX + 2, handleY);
-    ctx.lineTo(handleX - 10, handleY + 2);
-    ctx.stroke();
-
-    // Bell on handlebar
-    ctx.fillStyle = '#fbbf24';
-    ctx.beginPath();
-    ctx.arc(handleX + 6, handleY - 5, 4.5, Math.PI, 0);
-    ctx.fill();
-
-    // Bell sound ripples
-    bellRipples.forEach(rp => {
-      if (rp.delay && rp.delay > 0) return;
-      ctx.strokeStyle = `rgba(254, 240, 138, ${rp.alpha})`;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(handleX + 6, handleY - 7, rp.r, -Math.PI * 0.85, -Math.PI * 0.15);
-      ctx.stroke();
-    });
-
-    // Chainring
-    ctx.fillStyle = '#cbd5e1';
-    ctx.beginPath();
-    ctx.arc(bbX, bbY, 12, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#475569';
-    ctx.beginPath();
-    ctx.arc(bbX, bbY, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    drawPelican(hipX, hipY, cheerAmt);
-
-    // 5. Front leg (over frame, pedaling with IK!)
-    const frontKnee = solveIK(hipX + 4, hipY, pFrontX, pFrontY, 50, 50, -1);
-    // Feathered thigh
-    ctx.strokeStyle = featherShadow;
-    ctx.lineWidth = 11;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(hipX + 4, hipY);
-    ctx.lineTo((hipX + 4 + frontKnee.kx) * 0.5, (hipY + frontKnee.ky) * 0.5);
-    ctx.stroke();
-
-    // Salmon-colored lower leg
-    ctx.strokeStyle = '#e59868';
-    ctx.lineWidth = 6.5;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo((hipX + 4 + frontKnee.kx) * 0.5, (hipY + frontKnee.ky) * 0.5);
-    ctx.lineTo(frontKnee.kx, frontKnee.ky);
-    ctx.lineTo(pFrontX, pFrontY);
-    ctx.stroke();
-
-    // Front crank & pedal
-    ctx.strokeStyle = '#475569';
-    ctx.lineWidth = 4.5;
-    ctx.beginPath();
-    ctx.moveTo(bbX, bbY);
-    ctx.lineTo(pFrontX, pFrontY);
-    ctx.stroke();
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(pFrontX - 8, pFrontY - 2, 16, 4.5);
-
-    drawWebbedFoot(pFrontX, pFrontY, '#ffb674');
-
-    // Speed wind lines when sprinting
-    if (speed > 1.5) {
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-      ctx.lineWidth = 2;
-      ctx.lineCap = 'round';
-      for (let i = 0; i < 4; i++) {
-        const lx = -115 - ((t * 260 + i * 70) % 90);
-        const ly = -85 + i * 32;
-        ctx.beginPath();
-        ctx.moveTo(lx, ly);
-        ctx.lineTo(lx + 34, ly);
-        ctx.stroke();
-      }
-    }
-
-    ctx.restore();
-  }
-
-  let lastTime = performance.now();
-
-  function frame(now) {
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
-    lastTime = now;
-
-    if (!paused) {
-      speed += (targetSpeed - speed) * Math.min(1, dt * 5);
-      t += dt;
-      dist += dt * 135 * speed;
-      pedalAngle += dt * 5.2 * speed;
-      if (cheerTimer > 0) cheerTimer = Math.max(0, cheerTimer - dt);
-
-      // Update bell ripples
-      bellRipples.forEach(rp => {
-        if (rp.delay && rp.delay > 0) {
-          rp.delay -= dt;
-        } else {
-          rp.r += dt * 42;
-          rp.alpha -= dt * 1.15;
-        }
+  function sea() {
+    const g = ctx.createLinearGradient(0, HORIZON, 0, -30);
+    g.addColorStop(0, css(pal.seaFar)); g.addColorStop(1, css(pal.seaNear));
+    ctx.fillStyle = g; ctx.fillRect(view.L, HORIZON, view.R - view.L, 130);
+    const glint = css(mix(pal.low, [255, 255, 255], .45), .5);
+    for (let r = 0; r < 9; r++) {
+      const d = r / 8, y = HORIZON + 6 + d * d * 92, step = 90 + d * 120;
+      repeat(step, .06 + d * .3, 60, (x, i) => {
+        const k = hash(i * 3.1 + r * 17), wob = Math.sin(t * 1.4 + k * 9 + r);
+        ctx.fillStyle = glint; const len = (14 + k * 34) * (.5 + d) * (.75 + .25 * wob);
+        ctx.fillRect(x + k * step * .6, y + wob * 1.2, len, .9 + d * 1.5);
       });
-      bellRipples = bellRipples.filter(rp => rp.alpha > 0);
     }
-
-    resize();
-    ctx.save();
-    ctx.scale(canvas.width / W, canvas.height / H);
-
-    // 1. Sky & Sun
-    drawSkyAndSun();
-
-    // 2. Clouds
-    clouds.forEach(c => {
-      const cx = ((c.x - t * c.v) % (W + 240) + (W + 240)) % (W + 240) - 120;
-      drawCloud(cx, c.y, c.s);
+    // Fishing boats
+    repeat(760, .11, 80, (x0, i) => {
+      const x = x0 + 250 + hash(i + 3) * 160, y = HORIZON + 22 + Math.sin(t * 1.3 + i) * 1.4;
+      poly([[x - 26, y - 9], [x + 30, y - 12], [x + 21, y + 3], [x - 21, y + 3]], lit(i % 2 ? '#2d6f8f' : '#c9503e'));
+      ctx.fillStyle = lit('#fbf3e3'); ctx.fillRect(x - 17, y - 22, 17, 12);
+      ctx.fillStyle = night > .2 ? '#ffdf8a' : lit('#3b5666'); ctx.fillRect(x - 13, y - 19, 8, 5);
+      line([[x + 6, y - 10], [x + 6, y - 40], [x + 27, y - 14]], lit('#3a4652'), 1.2);
+      if (night > 0) { disc(x + 6, y - 40, 8, `rgba(255,224,140,${.3 * night})`); disc(x + 6, y - 40, 2, `rgba(255,236,170,${night})`); }
     });
-
-    // 3. Seagulls
-    gulls.forEach(drawSeagull);
-
-    // 4. Ocean, boats, swimmers & beach waves
-    drawOceanAndWaves();
-
-    // 5. Beach umbrellas & palm trees
-    umbrellas.forEach(u => {
-      const ux = wrapX(u.x, dist * 0.55);
-      if (ux > -80 && ux < W + 80) drawUmbrella(u, ux);
-    });
-    palms.forEach(px => {
-      const x = wrapX(px, dist * 0.68);
-      if (x > -90 && x < W + 90) drawPalmTree(x, 396);
-    });
-
-    // 6. Tourists on the beach
-    tourists.forEach(drawTourist);
-
-    // 7. Seaside boardwalk & bike lane
-    drawBoardwalk();
-
-    // 8. Pelican riding bicycle
-    drawPelicanAndBike();
-
-    ctx.restore();
-    requestAnimationFrame(frame);
   }
 
+  function gull(x, y, i) {
+    const s = flown.get(i);
+    if (s === undefined) {          // perched
+      ctx.beginPath(); ctx.ellipse(x, y - 8, 9, 5, -.15, 0, TAU); fill(lit('#fbfaf4'));
+      poly([[x - 12, y - 6], [x + 3, y - 11], [x - 2, y - 5]], lit('#8d9aa3'));
+      const nod = Math.sin(t * 1.7 + i * 2) > .7 ? 1.5 : 0;
+      disc(x + 8, y - 14 + nod, 4, lit('#fbfaf4')); poly([[x + 11, y - 15 + nod], [x + 18, y - 12.5 + nod], [x + 11, y - 12 + nod]], lit('#f0a23a'));
+      disc(x + 9, y - 15 + nod, .9, lit('#1d2733'));
+      line([[x - 1, y - 4], [x - 1, y]], lit('#f0a23a'), 1.4);
+    } else {
+      const a = t - s, gx = x + a * 60 + Math.sin(a * 3 + i) * 10, gy = y - 10 - a * 105, f = Math.sin(a * 17 + i) * 11;
+      ctx.beginPath(); ctx.moveTo(gx - 20, gy - f); ctx.quadraticCurveTo(gx - 8, gy - 7, gx, gy); ctx.quadraticCurveTo(gx + 8, gy - 7, gx + 20, gy - f);
+      stroke(lit('#fbfaf4'), 3.2); ctx.beginPath(); ctx.ellipse(gx, gy, 8, 3.2, -.35, 0, TAU); fill(lit('#fbfaf4'));
+    }
+  }
+
+  function roadside() {
+    const R = view.R - view.L;
+    ctx.fillStyle = css(pal.near); ctx.fillRect(view.L, -46, R, 36);
+    repeat(26, 1, 20, (x, i) => {
+      const k = hash(i), y = -45 + k * 3;
+      poly([[x + k * 14 - 5, y + 4], [x + k * 14 - 3 - k * 4, y - 7 - k * 6], [x + k * 14, y], [x + k * 14 + 4, y - 9 - k * 5], [x + k * 14 + 6, y + 4]], css(pal.near));
+      if (k > .72) { const sx = x + k * 14, c = k > .86 ? '#f7e08a' : '#f5a6b4'; disc(sx, y + 12, 2.4, lit(c)); disc(sx + 6, y + 17, 2, lit(c)); }
+    });
+    // Street lamps
+    repeat(620, 1, 130, (x0) => {
+      const x = x0 + 300;
+      line([[x, -20], [x, -262]], lit('#4b5864'), 5);
+      ctx.beginPath(); ctx.moveTo(x, -260); ctx.quadraticCurveTo(x, -286, x + 34, -284); stroke(lit('#4b5864'), 4);
+      poly([[x + 26, -288], [x + 54, -286], [x + 52, -279], [x + 28, -280]], lit('#4b5864'));
+      if (night > 0) {
+        const g = ctx.createLinearGradient(0, -280, 0, 20);
+        g.addColorStop(0, `rgba(255,222,140,${.42 * night})`); g.addColorStop(1, `rgba(255,222,140,${.05 * night})`);
+        poly([[x + 30, -279], [x + 50, -279], [x + 128, 22], [x - 48, 22]], g);
+        ctx.fillStyle = `rgba(255,240,190,${night})`; ctx.fillRect(x + 29, -281, 22, 3);
+      }
+    });
+    // Red-banded guard posts with a cable, gulls on some of them
+    const P = 118, off = dist;
+    for (let i = Math.floor((view.L - P + off) / P); i * P - off < view.R + P; i++) {
+      const x = i * P - off;
+      ctx.beginPath(); ctx.moveTo(x, -62); ctx.quadraticCurveTo(x + P / 2, -50, x + P, -62); stroke(lit('#6b7883'), 2);
+      ctx.fillStyle = lit('#fbf6ea'); ctx.fillRect(x - 5, -74, 10, 54);
+      ctx.fillStyle = lit('#d9503f'); ctx.fillRect(x - 5, -69, 10, 11);
+      ctx.fillStyle = lit('#c9c9c3'); ctx.fillRect(x + 2, -58, 3, 38);
+      if (hash(i + 70) > .58) gull(x, -74, i);
+    }
+    // Road
+    ctx.fillStyle = lit('#d8d3c6'); ctx.fillRect(view.L, -20, R, 7);
+    ctx.fillStyle = css(pal.road); ctx.fillRect(view.L, -13, R, view.B + 14);
+    ctx.fillStyle = css(mix(pal.road, [0, 0, 0], .16)); ctx.fillRect(view.L, -13, R, 3);
+    repeat(150, 1, 90, x => { ctx.fillStyle = lit('#fbf0d2', -.05); ctx.fillRect(x, 24, 78, 5); });
+  }
+
+  /* ---------- fish ---------- */
+  const MOUTH = [104, -250];
+  function fishAt(f) {
+    const u = f.a / f.dur;
+    return [lerp(f.sx, f.ex, u), -62 - 4 * 194 * u * (1 - u), u];
+  }
+  function drawFish(x, y, rot, k = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(k, k);
+    const wag = Math.sin(t * 22) * 3;
+    poly([[-13, 0], [-25, -8 + wag], [-21, wag * .5], [-25, 8 + wag]], lit('#4f86a3'));
+    ctx.beginPath(); ctx.moveTo(18, 0); ctx.quadraticCurveTo(4, -11, -15, 0); ctx.quadraticCurveTo(4, 11, 18, 0); fill(lit('#e9f3f3'));
+    ctx.beginPath(); ctx.moveTo(18, 0); ctx.quadraticCurveTo(4, -11, -15, 0); ctx.quadraticCurveTo(4, -3, 18, 0); fill(lit('#4f86a3'));
+    disc(11, -1.6, 1.5, lit('#1d2733')); ctx.restore();
+  }
+  function drawFishLayer() {
+    if (fish) {
+      const [x, y, u] = fishAt(fish), dx = fish.ex - fish.sx, dy = -4 * 194 * (1 - 2 * u);
+      ctx.save(); ctx.beginPath(); ctx.rect(view.L, view.T, view.R - view.L, -60 - view.T); ctx.clip();
+      drawFish(x, y, Math.atan2(dy, dx)); ctx.restore();
+    }
+    splashes.forEach(s => {
+      const u = s.a / .7;
+      for (let i = 0; i < 7; i++) {
+        const v = (i - 3) * 9;
+        disc(s.x + v * u * 1.6, -62 - (34 - Math.abs(v) * .7) * 4 * u * (1 - u), 2.6 * (1 - u) + .4, css(mix(pal.low, [255, 255, 255], .6), 1 - u * .6));
+      }
+      ctx.beginPath(); ctx.ellipse(s.x, -61, 8 + u * 22, 2 + u * 4, 0, 0, TAU); stroke(css(mix(pal.low, [255, 255, 255], .5), .8 * (1 - u)), 1.6);
+    });
+  }
+
+  /* ---------- bicycle ---------- */
+  const WR = 46, REAR = [-80, -46], FRONT = [84, -46], BB = [-12, -43], CR = 20;
+  const pedal = a => [BB[0] + Math.cos(a) * CR, BB[1] + Math.sin(a) * CR];
+  function wheel([x, y]) {
+    ctx.beginPath(); ctx.arc(x, y, WR - 3.5, 0, TAU); stroke(lit('#1d2733'), 7);
+    ctx.beginPath(); ctx.arc(x, y, WR - 8.5, 0, TAU); stroke(lit('#fbf0d8'), 3);
+    const rot = dist / WR;
+    ctx.beginPath();
+    for (let i = 0; i < 14; i++) {
+      const a = rot + i / 14 * TAU, b = a + (i % 2 ? .5 : -.5);
+      ctx.moveTo(x + Math.cos(b) * 5, y + Math.sin(b) * 5); ctx.lineTo(x + Math.cos(a) * (WR - 9), y + Math.sin(a) * (WR - 9));
+    }
+    stroke(lit('#dfe5e6'), 1.1); disc(x, y, 5.5, lit('#59656f'));
+  }
+  function crankArm(a) {
+    const p = pedal(a); line([BB, p], lit('#3b4650'), 5);
+    ctx.fillStyle = lit('#1d2733'); ctx.fillRect(p[0] - 9, p[1] - 2, 18, 5);
+  }
+  function bike() {
+    const Y = lit('#f7cf2e'), seat = [-36, -118], head = [56, -124], crown = [62, -101];
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // Chain
+    const turn = (dist * .9) % 8;
+    ctx.setLineDash([4, 4]); ctx.lineDashOffset = turn;
+    line([[REAR[0], REAR[1] - 6], [BB[0], BB[1] - 12]], lit('#39434d'), 2.2); ctx.lineDashOffset = -turn;
+    line([[REAR[0], REAR[1] + 6], [BB[0], BB[1] + 12]], lit('#39434d'), 2.2); ctx.setLineDash([]);
+    line([REAR, BB, seat, REAR], Y, 5); line([seat, head], Y, 6); line([BB, crown], Y, 6.5); line([head, crown], Y, 8);
+    ctx.beginPath(); ctx.moveTo(...crown); ctx.quadraticCurveTo(70, -72, FRONT[0], FRONT[1]); stroke(Y, 5.5);
+    // Mudguards
+    ctx.beginPath(); ctx.arc(REAR[0], REAR[1], WR + 4, Math.PI * .96, Math.PI * 1.72); stroke(Y, 4);
+    ctx.beginPath(); ctx.arc(FRONT[0], FRONT[1], WR + 4, Math.PI * 1.22, Math.PI * 1.82); stroke(Y, 4);
+    // Saddle
+    line([seat, [-39, -130]], lit('#b9c2c7'), 4.5);
+    ctx.beginPath(); ctx.moveTo(-64, -134); ctx.quadraticCurveTo(-62, -141, -46, -138); ctx.lineTo(-16, -136); ctx.quadraticCurveTo(-12, -133, -18, -131); ctx.quadraticCurveTo(-40, -130, -50, -125); ctx.quadraticCurveTo(-64, -126, -64, -134); fill(lit('#3a2c2a'));
+    // Stem, swept bar, bell, lamp
+    ctx.beginPath(); ctx.moveTo(...head); ctx.lineTo(52, -142); ctx.quadraticCurveTo(48, -150, 34, -147); stroke(lit('#c3ccd0'), 4.5);
+    line([[40, -148.5], [27, -146]], lit('#3a2c2a'), 7);
+    ctx.beginPath(); ctx.arc(52, -149, 6, Math.PI, 0); ctx.closePath(); fill(lit('#e9eef0'));
+    line([[57, -122], [70, -127]], lit('#39434d'), 4);
+    ctx.beginPath(); ctx.ellipse(70, -128, 6, 7, 0, 0, TAU); fill(lit('#39434d'));
+    ctx.beginPath(); ctx.ellipse(75, -128, 3, 6.5, 0, 0, TAU); fill(night > .1 ? '#fff3c0' : lit('#eef3ee'));
+    if (night > 0) {
+      const g = ctx.createLinearGradient(76, 0, 330, 0);
+      g.addColorStop(0, `rgba(255,243,192,${.45 * night})`); g.addColorStop(1, 'rgba(255,243,192,0)');
+      poly([[76, -133], [330, -84], [330, 22], [76, -123]], g);
+    }
+    disc(BB[0], BB[1], 12.5, lit('#39434d')); disc(BB[0], BB[1], 8, Y); disc(BB[0], BB[1], 3.5, lit('#39434d'));
+    if (bell > 0) for (let i = 0; i < 3; i++) {
+      const u = (1.2 - bell) * 1.5 - i * .25; if (u < 0 || u > 1) continue;
+      ctx.beginPath(); ctx.arc(52, -152, 10 + u * 34, -Math.PI * .42, -Math.PI * .02); stroke(`rgba(255,250,225,${1 - u})`, 2.5);
+    }
+  }
+  function crate() {
+    line([[-132, -99], [-60, -99]], lit('#59656f'), 3.5); line([[-118, -99], REAR], lit('#59656f'), 2.5);
+    for (let i = 0; i < Math.min(shown, 5); i++) {
+      ctx.save(); ctx.translate(-130 + i * 9, -126); ctx.rotate(-1.57 + (hash(i + 4) - .5) * .8);
+      poly([[-6, -3], [8, -3], [17, -8], [14, 0], [17, 8], [8, 3], [-6, 3]], lit(i % 2 ? '#4f86a3' : '#86b3c4')); ctx.restore();
+    }
+    poly([[-140, -129], [-84, -129], [-88, -101], [-136, -101]], lit('#b98047'));
+    ctx.beginPath();
+    for (let i = 1; i < 4; i++) { ctx.moveTo(-139 + i, -129 + i * 7); ctx.lineTo(-85 - i, -129 + i * 7); }
+    for (let i = 1; i < 6; i++) { const x = -140 + i * 9.4; ctx.moveTo(x, -128); ctx.lineTo(x + (3 - i) * .7, -102); }
+    stroke(lit('#8f5d30'), 1.5); line([[-141, -129], [-83, -129]], lit('#d39a5c'), 4);
+  }
+
+  /* ---------- pelican ---------- */
+  function leg(hip, foot, skin, down, shade) {
+    const L1 = 58, L2 = 72, dx = foot[0] - hip[0], dy = foot[1] - hip[1], d = clamp(Math.hypot(dx, dy), 20, L1 + L2 - .5);
+    const a = Math.atan2(dy, dx) - Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+    const knee = [hip[0] + Math.cos(a) * L1, hip[1] + Math.sin(a) * L1];
+    line([hip, knee, [foot[0] - 2, foot[1] - 3]], skin, 6.5); disc(knee[0], knee[1], 4.6, skin);
+    const m = [lerp(hip[0], knee[0], .74), lerp(hip[1], knee[1], .74)];
+    tube(hip, [lerp(hip[0], m[0], .33), lerp(hip[1], m[1], .33)], [lerp(hip[0], m[0], .66), lerp(hip[1], m[1], .66)], m, 34, 9, down);
+    ctx.save(); ctx.translate(foot[0], foot[1]); ctx.rotate(Math.sin(shade) * .16);
+    ctx.beginPath(); ctx.moveTo(-9, -3); ctx.quadraticCurveTo(-3, -9, 4, -7); ctx.lineTo(22, -3); ctx.lineTo(17, -1.5); ctx.lineTo(20, 1); ctx.lineTo(-6, 0); ctx.closePath(); fill(skin); ctx.restore();
+  }
+  const WING0 = [-52, -180, -30, -204, 4, -200, 14, -182, 20, -168, 26, -158, 36, -150, 40, -146, 34, -140, 26, -142, 6, -140, -20, -142, -40, -152, -56, -160, -60, -172, -52, -180];
+  const WING1 = [-44, -160, -28, -150, 6, -156, 8, -182, 2, -216, -24, -262, -62, -296, -70, -302, -80, -298, -78, -288, -86, -254, -84, -214, -70, -184, -66, -172, -56, -164, -44, -160];
+  const TIPS0 = [-54, -174, -70, -142, -52, -148, -50, -136, -35, -144, -29, -134, -15, -142, -2, -140, -30, -156];
+  const TIPS1 = [-60, -294, -92, -306, -84, -283, -106, -280, -90, -257, -108, -247, -88, -228, -78, -204, -72, -250];
+  function wing(k, c, tips) {
+    const p = WING0.map((v, i) => lerp(v, WING1[i], k)), q = TIPS0.map((v, i) => lerp(v, TIPS1[i], k));
+    if (tips) { const pts = []; for (let i = 0; i < q.length; i += 2) pts.push([q[i], q[i + 1]]); poly(pts, tips); }
+    ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+    for (let i = 2; i < p.length; i += 6) ctx.bezierCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5]);
+    fill(c);
+  }
+  function rider() {
+    const white = lit('#fffaf0'), shade = lit('#d5e0e2'), coal = lit('#2b3540');
+    const run = clamp((speed - 1) / 1.2, 0, 1), bob = Math.sin(crank * 2) * 1.5;
+    const up = bell > 0 ? ease(clamp(Math.min((1.2 - bell) / .22, bell / .3), 0, 1)) : 0;
+    const a1 = crank, a2 = crank + Math.PI;
+    crankArm(a2); leg([-22, -150 + bob], pedal(a2), lit('#d9803c'), shade, a2);
+    wheel(REAR); wheel(FRONT); crate(); bike();
+
+    ctx.save(); ctx.translate(-36, -134); ctx.rotate(run * .1); ctx.translate(36, 134 + bob);
+    // Far wing holds the bar
+    ctx.save(); ctx.translate(9, -2); wing(0, lit('#b9c8cd'), null); ctx.restore();
+    // Tail and body
+    poly([[-70, -164], [-112, -166], [-105, -157], [-117, -151], [-105, -146], [-110, -138], [-66, -136]], shade);
+    ctx.beginPath(); ctx.moveTo(-88, -152); ctx.bezierCurveTo(-84, -188, -42, -216, -4, -213); ctx.bezierCurveTo(24, -210, 33, -190, 24, -167);
+    ctx.bezierCurveTo(15, -145, -14, -129, -42, -129); ctx.bezierCurveTo(-64, -129, -82, -136, -88, -152); fill(white);
+    ctx.beginPath(); ctx.moveTo(-84, -144); ctx.bezierCurveTo(-60, -134, 0, -136, 24, -167); ctx.bezierCurveTo(15, -145, -14, -129, -42, -129); ctx.bezierCurveTo(-64, -129, -78, -134, -84, -144); fill(shade);
+    // Neck and head
+    const hx = 32 + run * 15 + look * 3 + open * 4, hy = -262 + run * 12 - look * 7 - bob * .6;
+    tube([2, -184], [52, -198], [-20 + run * 16, -232], [hx - 2, hy + 1], 48, 22, white);
+    const blow = Math.sin(t * 7) * 2 + run * 5;
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath(); ctx.moveTo(hx - 4, hy - 13 + i * 5); ctx.quadraticCurveTo(hx - 18, hy - 19 + i * 8 - blow, hx - 27 - run * 5 + i * 3, hy - 10 + i * 9 - blow);
+      ctx.quadraticCurveTo(hx - 15, hy - 8 + i * 7, hx - 6, hy - 3 + i * 4); fill(i === 1 ? shade : white);
+    }
+    disc(hx, hy, 15, white);
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(.1 - look * .13 - open * .04);
+    // Pouch hangs from the lower bill and swells with a fish
+    ctx.save(); ctx.translate(6, 4); ctx.rotate(open * .42);
+    const b = bulge * 20 + open * 8, jig = Math.sin(t * 19) * bulge * 2.5;
+    ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(106, 9); ctx.bezierCurveTo(88, 18 + b * .4, 66, 31 + b + jig, 38, 32 + b); ctx.bezierCurveTo(14, 32 + b * .8, -8, 20, -7, 5); ctx.closePath(); fill(lit('#f59a3c'));
+    ctx.beginPath(); ctx.moveTo(6, 20 + b * .5); ctx.quadraticCurveTo(34, 29 + b * .85, 66, 20 + b * .6); ctx.moveTo(12, 12 + b * .3); ctx.quadraticCurveTo(40, 20 + b * .5, 80, 14 + b * .3); stroke(lit('#d9762a'), 1.6);
+    line([[0, 0], [105, 10]], lit('#e8863a'), 3); ctx.restore();
+    ctx.save(); ctx.translate(6, 0); ctx.rotate(-open * .2);
+    ctx.beginPath(); ctx.moveTo(-1, -8); ctx.bezierCurveTo(36, -8, 80, 2, 110, 9); ctx.quadraticCurveTo(118, 12, 113, 21); ctx.quadraticCurveTo(109, 15, 100, 14); ctx.lineTo(-2, 5); ctx.closePath(); fill(lit('#fbd38a'));
+    ctx.beginPath(); ctx.moveTo(104, 7.6); ctx.quadraticCurveTo(118, 11, 113, 21); ctx.quadraticCurveTo(109, 15, 101, 14); ctx.closePath(); fill(lit('#e0642f'));
+    ctx.restore();
+    ctx.beginPath(); ctx.ellipse(5, -3, 9, 7.5, -.1, 0, TAU); fill(lit('#f8b9a0'));
+    const blink = t % 4.3 < .13;
+    if (blink) line([[2, -3], [9, -3]], coal, 2); else { disc(5.5, -3.5, 4, coal); disc(6.8, -4.9, 1.3, '#fff'); }
+    ctx.restore();
+    ctx.restore();
+
+    crankArm(a1);
+    leg([-32, -148 + bob], pedal(a1), lit('#f2994a'), white, a1);
+    ctx.save(); ctx.translate(-36, -134); ctx.rotate(run * .1); ctx.translate(36, 134 + bob);
+    if (up > 0) { ctx.translate(-20, -180); ctx.rotate(Math.sin(t * 15) * .13 * up); ctx.translate(20, 180); }
+    wing(up, lit('#e7eeee'), coal);
+    ctx.restore();
+  }
+
+  function draw() {
+    setPalette(hour);
+    const k = view.s * view.dpr;
+    ctx.setTransform(k, 0, 0, k, view.ox * view.dpr, view.oy * view.dpr);
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+    sky(); coast(); sea(); roadside(); drawFishLayer();
+    ctx.beginPath(); ctx.ellipse(2, 3, 138, 7, 0, 0, TAU); fill('rgba(16,24,40,.28)');
+    lift = .2; rider(); lift = 0;
+    if (speed > 1.3) {
+      const a = clamp((speed - 1.3) * .7, 0, .6); ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const span = view.R - view.L + 200, x = view.R + 100 - ((t * 900 + i * 271) % span), y = -285 + i * 47;
+        line([[x, y], [x + 60 + i * 8, y]], `rgba(255,255,255,${a * .6})`, 2);
+      }
+    }
+  }
+
+  /* ---------- time ---------- */
+  function step(dt) {
+    t += dt; speed += (wantSpeed - speed) * Math.min(1, dt * 3);
+    dist += dt * 150 * speed; crank = (crank + dt * 4.4 * speed) % TAU;
+    if (!dragging) hour = (hour + dt * .11) % 24;
+    openT = Math.max(0, openT - dt); open += ((openT > 0 ? 1 : 0) - open) * Math.min(1, dt * 16);
+    bulge = Math.max(0, bulge - dt * .75); bell = Math.max(0, bell - dt);
+    if (shown < caught && bulge < .15) shown = caught;
+    look += ((fish ? 1 : 0) - look) * Math.min(1, dt * 5);
+    flown.forEach((s, i) => { if (t - s > 9) flown.delete(i); });
+    for (let i = splashes.length; i--;) if ((splashes[i].a += dt) > .7) splashes.splice(i, 1);
+    if (!fish && (nextFish -= dt) <= 0) {
+      const sx = clamp(view.R - 18, 138, 310);
+      fish = { a: 0, dur: 1.9, sx, ex: 2 * MOUTH[0] - sx, demo: caught === 0 && !touched };
+      splashes.push({ x: sx, a: 0 });
+    }
+    if (fish) {
+      fish.a += dt;
+      const [x, y, u] = fishAt(fish);
+      if (fish.demo && u > .34 && openT <= 0 && u < .5) openT = .6;   // the first one is caught as a demonstration
+      if (open > .5 && Math.abs(x - MOUTH[0]) < 44 && y < MOUTH[1] + 34) {
+        fish = null; nextFish = 2.4 + Math.random() * 2; openT = 0; bulge = 1; caught++;
+        $('count').textContent = `筐里有 ${caught} 条鱼`;
+      } else if (u >= 1) { splashes.push({ x: fish.ex, a: 0 }); fish = null; nextFish = 1.8 + Math.random() * 2; }
+    }
+  }
+
+  let dragging = false, touched = false, lastClock = '', lastInk = '';
+  function syncUI() {
+    const m = Math.floor(hour * 60 / 5) * 5 % 1440, s = String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    if (s !== lastClock) { $('clockText').textContent = lastClock = s; if (!dragging) $('clock').value = hour; $('clock').setAttribute('aria-valuetext', s); }
+    const lum = pal.top[0] * .3 + pal.top[1] * .59 + pal.top[2] * .11, ink = lum < 104 ? '#fff6e2' : '#0b2a3a';
+    if (ink !== lastInk) $('head').style.color = lastInk = ink;
+  }
+  let last = 0;
+  function frame(now) {
+    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+    if (!paused) step(dt);
+    draw(); syncUI(); requestAnimationFrame(frame);
+  }
+
+  /* ---------- controls ---------- */
+  function setPaused(p) { paused = p; $('btnPause').textContent = p ? '继续' : '暂停'; }
+  function gulp() { touched = true; if (paused) setPaused(false); openT = .5; }
+  function pace(fast) {
+    wantSpeed = fast ? 2.2 : 1; setPaused(false);
+    $('btnSlow').setAttribute('aria-pressed', String(!fast)); $('btnFast').setAttribute('aria-pressed', String(fast));
+  }
+  let audio = null;
+  function ding() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
+      [0, .16].forEach(d => [2093, 3322, 5274].forEach((f, i) => {
+        const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + d;
+        o.frequency.value = f; g.gain.setValueAtTime(.09 / (i + 1), at); g.gain.exponentialRampToValueAtTime(.0001, at + .7 - i * .15);
+        o.connect(g).connect(audio.destination); o.start(at); o.stop(at + .75);
+      }));
+    } catch (e) { /* no sound available: the bell still shows */ }
+  }
+  function ring() {
+    setPaused(false); bell = 1.2; ding();
+    const P = 118;
+    for (let i = Math.floor((view.L + dist) / P) - 1; i * P - dist < view.R + P; i++) if (!flown.has(i)) flown.set(i, t);
+  }
+  canvas.addEventListener('pointerdown', gulp);
+  $('btnSlow').addEventListener('click', () => pace(false));
+  $('btnFast').addEventListener('click', () => pace(true));
+  $('btnBell').addEventListener('click', ring);
+  $('btnPause').addEventListener('click', () => setPaused(!paused));
+  const clock = $('clock');
+  clock.addEventListener('input', () => { dragging = true; hour = Math.min(23.99, +clock.value); });
+  clock.addEventListener('change', () => { dragging = false; });
+  addEventListener('keydown', e => {
+    if (e.code === 'Space' && !/BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); if (!e.repeat) gulp(); }
+  });
+  addEventListener('resize', resize);
+  resize();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) setPaused(true);
   requestAnimationFrame(frame);
 })();
 </script>
