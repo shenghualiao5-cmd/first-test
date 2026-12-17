@@ -3,585 +3,485 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>鹈鹕骑自行车 · 沿海公路</title>
-<meta name="description" content="一只鹈鹕骑着黄色自行车，从清晨骑到深夜。鱼跃出水面时点一下，它会张嘴接住。">
+<title>鹈鹕骑自行车 · 手摇木偶</title>
+<meta name="description" content="一台手摇木头机关：转动手柄，齿轮带动车轮，鹈鹕张开翅膀蹬车追鱼。">
+<meta name="theme-color" content="#1d4f44">
 <link rel="icon" href="data:,">
 <style>
-  :root { --ink: #0b2a3a; --cream: #fdf6e6; --coal: #1d2733; --yellow: #f7cf2e; }
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
-  body {
-    overflow: hidden;
-    background: #5aa6c9;
-    color: var(--ink);
-    font-family: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  }
-  #scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; touch-action: manipulation; }
-  header {
-    position: fixed; pointer-events: none;
-    top: calc(env(safe-area-inset-top) + clamp(16px, 4vh, 40px));
-    left: calc(env(safe-area-inset-left) + clamp(16px, 4vw, 56px));
-    right: 16px;
-    transition: color .6s;
-  }
-  h1 { margin: 0; font-size: clamp(28px, 4.6vw, 60px); line-height: 1.1; font-weight: 800; letter-spacing: .02em; }
-  header p { margin: 8px 0 0; font-size: 16px; line-height: 1.55; max-width: 21em; }
-  #count { font-weight: 700; }
-  #panel {
-    position: fixed; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-    left: calc(env(safe-area-inset-left) + clamp(12px, 4vw, 56px));
-    right: calc(env(safe-area-inset-right) + clamp(12px, 4vw, 56px));
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d4f44; color: #f7efdc; }
+  body { font: 16px/1.5 "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+  h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline-offset: -4px; }
+  canvas.turning { cursor: grabbing; }
+  canvas.crank { cursor: pointer; }
+  footer {
+    position: fixed; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 32px; pointer-events: none;
+    left: calc(env(safe-area-inset-left) + clamp(16px, 4vw, 48px)); right: calc(env(safe-area-inset-right) + clamp(16px, 4vw, 48px));
     bottom: calc(env(safe-area-inset-bottom) + 18px);
   }
-  button {
-    min-height: 44px; padding: 0 18px; border: 2px solid var(--coal); border-radius: 6px;
-    background: var(--cream); color: var(--coal); font: inherit; font-size: 16px; font-weight: 600;
-    cursor: pointer; white-space: nowrap;
-  }
-  button:hover { background: #fff; }
-  button:active { transform: translateY(1px); }
-  button[aria-pressed="true"] { background: var(--yellow); }
-  .pair { display: flex; }
-  .pair button:first-child { border-radius: 6px 0 0 6px; }
-  .pair button:last-child { border-radius: 0 6px 6px 0; margin-left: -2px; }
-  .time {
-    display: flex; align-items: center; gap: 12px; flex: 1 1 260px; max-width: 460px; min-height: 44px;
-    margin-left: auto; padding: 0 14px; border: 2px solid var(--coal); border-radius: 6px;
-    background: var(--cream); color: var(--coal); font-size: 16px; font-weight: 600;
-  }
-  .time output { font-variant-numeric: tabular-nums; min-width: 3.1em; text-align: right; }
-  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 40px; margin: 0; background: transparent; cursor: pointer; }
-  input[type=range]::-webkit-slider-runnable-track {
-    height: 10px; border-radius: 5px;
-    background: linear-gradient(90deg, #14264a 0 18%, #f0a982 27%, #6cc0dc 38% 66%, #ff9a6b 78%, #4a3f78 84%, #14264a 91%);
-  }
-  input[type=range]::-moz-range-track {
-    height: 10px; border-radius: 5px;
-    background: linear-gradient(90deg, #14264a 0 18%, #f0a982 27%, #6cc0dc 38% 66%, #ff9a6b 78%, #4a3f78 84%, #14264a 91%);
-  }
-  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -7px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--coal); }
-  input[type=range]::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--coal); }
-  :focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 7px var(--coal); }
-  @media (max-width: 560px) {
-    #panel { gap: 8px; }
-    #panel button { padding: 0 12px; }
-    #btnBell, #btnPause { flex: 1; }
-    .time { flex-basis: 100%; max-width: none; }
-  }
+  footer p { margin: 0; }
+  .run { display: flex; align-items: center; gap: 14px; pointer-events: auto; }
+  .run label { display: flex; align-items: center; gap: 12px; }
+  button { min-height: 44px; min-width: 76px; padding: 0 18px; border: 0; border-radius: 4px; background: #f2b84b; color: #2a1c10; font: inherit; font-weight: 700; cursor: pointer; }
+  button:hover { background: #ffcb66; }
+  input { -webkit-appearance: none; appearance: none; width: 170px; height: 44px; margin: 0; background: none; cursor: pointer; }
+  input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #8fb3a4; }
+  input::-moz-range-track { height: 4px; border-radius: 2px; background: #8fb3a4; }
+  input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10px; border-radius: 50%; background: #d8452d; border: 3px solid #f7efdc; }
+  input::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #d8452d; border: 3px solid #f7efdc; }
+  :focus-visible { outline: 3px solid #f7efdc; outline-offset: 3px; }
+  #fail { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; }
+  #fail[hidden] { display: none; }
+  @media (max-width: 640px) { footer { justify-content: center; text-align: center; } .run, .run label { flex: 1; } input { flex: 1; width: 60px; min-width: 60px; } }
 </style>
 </head>
 <body>
-<canvas id="scene" role="img" aria-label="一只白色鹈鹕骑着黄色自行车，沿着海边公路向前骑，身后的筐里装着它接到的鱼。"></canvas>
-<header id="head">
-  <h1>鹈鹕骑自行车</h1>
-  <p>鱼跃出水面时点一下画面，它会张嘴接住。<br><span id="count" aria-live="polite">筐里还没有鱼</span></p>
-</header>
-<div id="panel">
-  <div class="pair" role="group" aria-label="速度">
-    <button id="btnSlow" type="button" aria-pressed="true">慢慢骑</button>
-    <button id="btnFast" type="button" aria-pressed="false">冲刺</button>
+<h1>鹈鹕骑自行车</h1>
+<canvas id="view" tabindex="0" role="img" aria-label="一台三维木头机关玩具。白色鹈鹕张开翅膀骑着红色自行车，追着前面的一条小鱼；下方木箱里的黄铜齿轮由手柄带动。按左右方向键可以转动视角。"></canvas>
+<footer id="foot">
+  <p>拖动手柄摇它骑，拖动别处转着看。</p>
+  <div class="run">
+    <label>转速 <input id="rate" type="range" min="0.2" max="3" step="0.05" value="1"></label>
+    <button id="auto" type="button">停下</button>
   </div>
-  <button id="btnBell" type="button">按铃</button>
-  <button id="btnPause" type="button">暂停</button>
-  <label class="time"><span>时间</span>
-    <input id="clock" type="range" min="0" max="24" step="0.05" value="17.2" aria-label="一天中的时间">
-    <output id="clockText">17:12</output>
-  </label>
-</div>
+</footer>
+<p id="fail" hidden>这台设备的浏览器没有开启 WebGL 2，画不出三维模型。换一个新版浏览器打开就能看到。</p>
 <script>
-(() => {
-  'use strict';
-  const $ = id => document.getElementById(id);
-  const canvas = $('scene'), ctx = canvas.getContext('2d'), panel = $('panel');
-  const TAU = Math.PI * 2;
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const lerp = (a, b, u) => a + (b - a) * u;
-  const ease = u => u * u * (3 - 2 * u);
-  const hash = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
+'use strict';
+/*MODEL*/
+const TAU = Math.PI * 2, { sin, cos, hypot, atan2, acos, sqrt, abs, min, max } = Math;
+const lerp = (a, b, u) => a + (b - a) * u, clamp = (v, a, b) => max(a, min(b, v));
+/* ---- 4x4 matrices, column-major ---- */
+const M = {
+  mul(a, b) { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[r + 4] * b[c * 4 + 1] + a[r + 8] * b[c * 4 + 2] + a[r + 12] * b[c * 4 + 3]; return o; },
+  t: (x, y, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1],
+  s: (x, y = x, z = x) => [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1],
+  rx(a) { const c = cos(a), s = sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; },
+  ry(a) { const c = cos(a), s = sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; },
+  rz(a) { const c = cos(a), s = sin(a); return [c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; },
+  of: (...m) => m.reduce(M.mul),
+  about: (x, y, a) => M.of(M.t(x, y), M.rz(a), M.t(-x, -y)),
+  pt: (m, p) => [0, 1, 2].map(i => m[i] * p[0] + m[i + 4] * p[1] + m[i + 8] * p[2] + m[i + 12])
+};
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = a => { const l = hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const ID = M.s(1);
 
-  /* ---------- view: y = 0 is where the tyres touch the road, up is negative ---------- */
-  const view = { s: 1, L: 0, R: 0, T: 0, B: 0, ox: 0, oy: 0, dpr: 1 };
-  const HORIZON = -150;
-  function resize() {
-    const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-    const below = panel.offsetHeight + 46;
-    const s = Math.max(0.5, Math.min((h - below) / 400, w / 326));
-    view.s = s; view.dpr = dpr;
-    view.ox = w < 700 ? w / 2 - 6 * s : w * 0.5 - 10 * s;
-    view.oy = h - below;
-    view.L = -view.ox / s; view.R = (w - view.ox) / s;
-    view.T = -view.oy / s; view.B = (h - view.oy) / s;
+/* ---- carving tools: every solid is {v: points, t: triangles} ---- */
+function skin(rings, caps = true) {          // surface through a stack of closed rings
+  const v = [], t = [], k = rings[0].length;
+  rings.forEach(r => v.push(...r));
+  for (let a = 0; a < rings.length - 1; a++) for (let b = 0; b < k; b++) {
+    const p = a * k + b, q = a * k + (b + 1) % k; t.push([p, q, p + k], [q, q + k, p + k]);
   }
-
-  /* ---------- colour of the hour ---------- */
-  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const mix = (a, b, u) => [0, 1, 2].map(i => a[i] + (b[i] - a[i]) * u);
-  const css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
-  const NIGHT = ['#0d1b33', '#2a4470', '#203a5e', '#10233f', '#1d3152', '#14283b', '#263247', '#16264a', .46, '#1a3059'];
-  const HOURS = [
-    //        sky top    sky low    sea far    sea near   far hill   near land  road       ambient  amount  sky middle
-    [0, ...NIGHT], [4.8, ...NIGHT],
-    [6.3, '#6f8fb5', '#f9cdaa', '#d3b9b0', '#5b8a9c', '#8f95ad', '#5f7f74', '#7b7a86', '#e8a48c', .15, '#b9b0c4'],
-    [9, '#5fb4d6', '#dcf1ea', '#86cad0', '#2b8fa6', '#8fb9c4', '#5fa07a', '#8b929b', '#ffffff', 0, '#a0d7e4'],
-    [13, '#3aa0d4', '#c8eaef', '#62bfce', '#1580a0', '#7fb0c2', '#4f9a6c', '#8c939c', '#ffffff', 0, '#82cbe2'],
-    [17, '#5aa6c9', '#ffe2b0', '#a9c8b8', '#2f849a', '#8fa9ad', '#6b9a5f', '#938f93', '#ffb56b', .1, '#b4d3cc'],
-    [18.7, '#4b4f8c', '#ff9a6b', '#ec9a80', '#5a5a8c', '#7b5f8a', '#4f5f68', '#6b6076', '#d0604f', .2, '#b7607f'],
-    [20, '#1d2a55', '#7c5a86', '#5a5583', '#25386a', '#3b3f6c', '#25364f', '#3a3f5a', '#2b2f66', .38, '#43396f'],
-    [21.4, ...NIGHT], [24, ...NIGHT]
-  ].map(k => k.map((v, i) => typeof v === 'string' ? rgb(v) : v));
-  let pal = null, night = 0;
-  function setPalette(h) {
-    let i = 0;
-    while (i < HOURS.length - 2 && HOURS[i + 1][0] <= h) i++;
-    const a = HOURS[i], b = HOURS[i + 1], u = (h - a[0]) / (b[0] - a[0]);
-    const m = n => mix(a[n], b[n], u);
-    pal = { top: m(1), low: m(2), seaFar: m(3), seaNear: m(4), far: m(5), near: m(6), road: m(7), amb: m(8), k: lerp(a[9], b[9], u), mid: m(10) };
-    night = clamp(h < 12 ? (6.2 - h) / 1.4 : (h - 18.6) / 1.6, 0, 1);
-  }
-  const cache = {};
-  let lift = 0;
-  const lit = (hex, extra = 0) => css(mix(cache[hex] || (cache[hex] = rgb(hex)), pal.amb, clamp(pal.k + extra - lift * night, 0, 1)));
-
-  /* ---------- state ---------- */
-  let hour = 17.2, speed = 1, wantSpeed = 1, paused = false, t = 0, dist = 0, crank = 0.6;
-  let openT = 0, open = 0, bulge = 0, bell = 0, caught = 0, fish = null, nextFish = 2.2, shown = 0, look = 0;
-  const splashes = [], flown = new Map();
-
-  /* ---------- drawing helpers ---------- */
-  const fill = c => { ctx.fillStyle = c; ctx.fill(); };
-  const stroke = (c, w) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); };
-  const disc = (x, y, r, c) => { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); fill(c); };
-  function line(pts, c, w) {
-    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); stroke(c, w);
-  }
-  function poly(pts, c) {
-    ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); fill(c);
-  }
-  // A tube along a cubic curve whose width changes from w0 to w1.
-  function tube(p0, p1, p2, p3, w0, w1, c) {
-    const A = [], B = [], N = 18;
-    for (let i = 0; i <= N; i++) {
-      const u = i / N, v = 1 - u, q = [0, 1].map(k => v * v * v * p0[k] + 3 * v * v * u * p1[k] + 3 * v * u * u * p2[k] + u * u * u * p3[k]);
-      const d = [0, 1].map(k => 3 * v * v * (p1[k] - p0[k]) + 6 * v * u * (p2[k] - p1[k]) + 3 * u * u * (p3[k] - p2[k]));
-      const l = Math.hypot(d[0], d[1]) || 1, w = lerp(w0, w1, ease(u)) / 2;
-      A.push([q[0] - d[1] / l * w, q[1] + d[0] / l * w]); B.unshift([q[0] + d[1] / l * w, q[1] - d[0] / l * w]);
-    }
-    poly(A.concat(B), c);
-  }
-  // Calls fn(x, index) for every repeated object that is in view on a layer.
-  function repeat(step, rate, pad, fn) {
-    const off = dist * rate;
-    for (let i = Math.floor((view.L - pad + off) / step); i * step - off < view.R + pad; i++) fn(i * step - off, i);
-  }
-
-  /* ---------- scenery ---------- */
-  function sky() {
-    const g = ctx.createLinearGradient(0, Math.min(view.T, -420), 0, HORIZON);
-    g.addColorStop(0, css(pal.top)); g.addColorStop(.55, css(pal.mid)); g.addColorStop(1, css(pal.low));
-    ctx.fillStyle = g; ctx.fillRect(view.L, view.T, view.R - view.L, HORIZON - view.T + 2);
-    const w = view.R - view.L, H = HORIZON - view.T;
-    if (night > 0) for (let i = 0; i < 90; i++) {
-      const a = night * (.35 + .6 * hash(i + 40)) * (.75 + .25 * Math.sin(t * 2 + i * 2.4));
-      disc(view.L + hash(i) * w, view.T + hash(i + 200) * H * .92, .6 + hash(i + 90) * 1.1, `rgba(255,246,220,${a})`);
-    }
-    const day = (hour - 5.5) / 13.9;
-    if (day > 0 && day < 1) {
-      const x = lerp(view.L + w * .06, view.R - w * .1, day), y = HORIZON + 34 - Math.sin(day * Math.PI) * Math.min(H * .84, 330);
-      const warm = 1 - Math.sin(day * Math.PI), r = 26 + warm * 12;
-      const glow = ctx.createRadialGradient(x, y, r * .6, x, y, r * 4.6);
-      const gc = mix([255, 255, 250], [255, 206, 140], clamp(warm * 1.6, 0, 1));
-      glow.addColorStop(0, css(gc, .5)); glow.addColorStop(.45, css(gc, .16)); glow.addColorStop(1, css(gc, 0));
-      disc(x, y, r * 4.6, glow); disc(x, y, r, css(mix([255, 248, 214], [255, 196, 112], warm)));
-    }
-    const m = ((hour + 24 - 19.2) % 24) / 10.4;
-    if (m < 1) {
-      const x = lerp(view.L + w * .1, view.R - w * .12, m), y = HORIZON + 26 - Math.sin(m * Math.PI) * Math.min(H * .78, 290);
-      const g2 = ctx.createRadialGradient(x, y, 12, x, y, 90);
-      g2.addColorStop(0, 'rgba(226,236,255,.28)'); g2.addColorStop(1, 'rgba(226,236,255,0)');
-      disc(x, y, 90, g2); disc(x, y, 20, '#f3eeda'); disc(x - 6, y - 4, 4, '#dfd9c4'); disc(x + 6, y + 6, 3, '#dfd9c4'); disc(x + 5, y - 8, 2, '#dfd9c4');
-    }
-    // Flat-bottomed clouds
-    const cc = css(mix(mix([255, 255, 255], pal.low, .32), pal.top, night * .72), .9);
-    repeat(330, .03, 160, (x0, i) => {
-      const x = x0 + hash(i) * 150, k = .7 + hash(i + 5) * .7, y = HORIZON - 110 - hash(i + 9) * Math.max(60, H - 190);
-      ctx.beginPath(); ctx.moveTo(x - 62 * k, y);
-      ctx.bezierCurveTo(x - 66 * k, y - 20 * k, x - 36 * k, y - 26 * k, x - 28 * k, y - 18 * k);
-      ctx.bezierCurveTo(x - 20 * k, y - 46 * k, x + 22 * k, y - 46 * k, x + 28 * k, y - 20 * k);
-      ctx.bezierCurveTo(x + 44 * k, y - 30 * k, x + 68 * k, y - 18 * k, x + 64 * k, y);
-      ctx.closePath(); fill(cc);
-    });
-  }
-
-  function ridge(rate, h, seed, c) {
-    ctx.beginPath(); ctx.moveTo(view.L, HORIZON + 1);
-    for (let x = view.L; x <= view.R + 8; x += 8) ctx.lineTo(x, HORIZON + 1 - ridgeY(x + dist * rate, h, seed));
-    ctx.lineTo(view.R + 8, HORIZON + 1); ctx.closePath(); fill(c);
-  }
-  const ridgeY = (x, h, s) => Math.max(0, h * (.42 + .5 * Math.sin(x * .0041 + s) + .22 * Math.sin(x * .0113 + s * 2.3) + .07 * Math.sin(x * .031 + s)));
-
-  function coast() {
-    ridge(.02, 46, 1.2, css(mix(pal.far, pal.low, .45)));
-    const c = css(pal.far);
-    ridge(.05, 30, 4.1, c);
-    // Lighthouse on its own rock
-    repeat(1500, .05, 420, (x0) => {
-      const x = x0 + 190, y = HORIZON;
-      ctx.beginPath(); ctx.moveTo(x - 70, y + 1); ctx.quadraticCurveTo(x - 30, y - 26, x, y - 24); ctx.quadraticCurveTo(x + 34, y - 24, x + 62, y + 1); fill(c);
-      if (night > .05) {
-        const a = t * .7, reach = 380 * Math.cos(a), wide = 16 + 20 * Math.abs(Math.sin(a));
-        const g = ctx.createLinearGradient(x, 0, x + reach, 0);
-        g.addColorStop(0, `rgba(255,240,180,${.5 * night})`); g.addColorStop(1, 'rgba(255,240,180,0)');
-        poly([[x, y - 77], [x + reach, y - 77 - wide], [x + reach, y - 77 + wide]], g);
-      }
-      poly([[x - 8, y - 22], [x + 8, y - 22], [x + 5, y - 70], [x - 5, y - 70]], lit('#fbf3e3'));
-      poly([[x - 7.2, y - 34], [x + 7.2, y - 34], [x + 6.3, y - 48], [x - 6.3, y - 48]], lit('#d9503f'));
-      ctx.fillStyle = lit('#2c3a48'); ctx.fillRect(x - 8, y - 72, 16, 3);
-      ctx.fillStyle = night > .05 ? '#fff0b4' : lit('#cfe3e6'); ctx.fillRect(x - 4, y - 81, 8, 9);
-      poly([[x - 7, y - 81], [x + 7, y - 81], [x, y - 89]], lit('#d9503f'));
-    });
-  }
-
-  function sea() {
-    const g = ctx.createLinearGradient(0, HORIZON, 0, -30);
-    g.addColorStop(0, css(pal.seaFar)); g.addColorStop(1, css(pal.seaNear));
-    ctx.fillStyle = g; ctx.fillRect(view.L, HORIZON, view.R - view.L, 130);
-    const glint = css(mix(pal.low, [255, 255, 255], .45), .5);
-    for (let r = 0; r < 9; r++) {
-      const d = r / 8, y = HORIZON + 6 + d * d * 92, step = 90 + d * 120;
-      repeat(step, .06 + d * .3, 60, (x, i) => {
-        const k = hash(i * 3.1 + r * 17), wob = Math.sin(t * 1.4 + k * 9 + r);
-        ctx.fillStyle = glint; const len = (14 + k * 34) * (.5 + d) * (.75 + .25 * wob);
-        ctx.fillRect(x + k * step * .6, y + wob * 1.2, len, .9 + d * 1.5);
-      });
-    }
-    // Fishing boats
-    repeat(760, .11, 80, (x0, i) => {
-      const x = x0 + 250 + hash(i + 3) * 160, y = HORIZON + 22 + Math.sin(t * 1.3 + i) * 1.4;
-      poly([[x - 26, y - 9], [x + 30, y - 12], [x + 21, y + 3], [x - 21, y + 3]], lit(i % 2 ? '#2d6f8f' : '#c9503e'));
-      ctx.fillStyle = lit('#fbf3e3'); ctx.fillRect(x - 17, y - 22, 17, 12);
-      ctx.fillStyle = night > .2 ? '#ffdf8a' : lit('#3b5666'); ctx.fillRect(x - 13, y - 19, 8, 5);
-      line([[x + 6, y - 10], [x + 6, y - 40], [x + 27, y - 14]], lit('#3a4652'), 1.2);
-      if (night > 0) { disc(x + 6, y - 40, 8, `rgba(255,224,140,${.3 * night})`); disc(x + 6, y - 40, 2, `rgba(255,236,170,${night})`); }
-    });
-  }
-
-  function gull(x, y, i) {
-    const s = flown.get(i);
-    if (s === undefined) {          // perched
-      ctx.beginPath(); ctx.ellipse(x, y - 8, 9, 5, -.15, 0, TAU); fill(lit('#fbfaf4'));
-      poly([[x - 12, y - 6], [x + 3, y - 11], [x - 2, y - 5]], lit('#8d9aa3'));
-      const nod = Math.sin(t * 1.7 + i * 2) > .7 ? 1.5 : 0;
-      disc(x + 8, y - 14 + nod, 4, lit('#fbfaf4')); poly([[x + 11, y - 15 + nod], [x + 18, y - 12.5 + nod], [x + 11, y - 12 + nod]], lit('#f0a23a'));
-      disc(x + 9, y - 15 + nod, .9, lit('#1d2733'));
-      line([[x - 1, y - 4], [x - 1, y]], lit('#f0a23a'), 1.4);
-    } else {
-      const a = t - s, gx = x + a * 60 + Math.sin(a * 3 + i) * 10, gy = y - 10 - a * 105, f = Math.sin(a * 17 + i) * 11;
-      ctx.beginPath(); ctx.moveTo(gx - 20, gy - f); ctx.quadraticCurveTo(gx - 8, gy - 7, gx, gy); ctx.quadraticCurveTo(gx + 8, gy - 7, gx + 20, gy - f);
-      stroke(lit('#fbfaf4'), 3.2); ctx.beginPath(); ctx.ellipse(gx, gy, 8, 3.2, -.35, 0, TAU); fill(lit('#fbfaf4'));
-    }
-  }
-
-  function roadside() {
-    const R = view.R - view.L;
-    ctx.fillStyle = css(pal.near); ctx.fillRect(view.L, -46, R, 36);
-    repeat(26, 1, 20, (x, i) => {
-      const k = hash(i), y = -45 + k * 3;
-      poly([[x + k * 14 - 5, y + 4], [x + k * 14 - 3 - k * 4, y - 7 - k * 6], [x + k * 14, y], [x + k * 14 + 4, y - 9 - k * 5], [x + k * 14 + 6, y + 4]], css(pal.near));
-      if (k > .72) { const sx = x + k * 14, c = k > .86 ? '#f7e08a' : '#f5a6b4'; disc(sx, y + 12, 2.4, lit(c)); disc(sx + 6, y + 17, 2, lit(c)); }
-    });
-    // Street lamps
-    repeat(620, 1, 130, (x0) => {
-      const x = x0 + 300;
-      line([[x, -20], [x, -262]], lit('#4b5864'), 5);
-      ctx.beginPath(); ctx.moveTo(x, -260); ctx.quadraticCurveTo(x, -286, x + 34, -284); stroke(lit('#4b5864'), 4);
-      poly([[x + 26, -288], [x + 54, -286], [x + 52, -279], [x + 28, -280]], lit('#4b5864'));
-      if (night > 0) {
-        const g = ctx.createLinearGradient(0, -280, 0, 20);
-        g.addColorStop(0, `rgba(255,222,140,${.42 * night})`); g.addColorStop(1, `rgba(255,222,140,${.05 * night})`);
-        poly([[x + 30, -279], [x + 50, -279], [x + 128, 22], [x - 48, 22]], g);
-        ctx.fillStyle = `rgba(255,240,190,${night})`; ctx.fillRect(x + 29, -281, 22, 3);
-      }
-    });
-    // Red-banded guard posts with a cable, gulls on some of them
-    const P = 118, off = dist;
-    for (let i = Math.floor((view.L - P + off) / P); i * P - off < view.R + P; i++) {
-      const x = i * P - off;
-      ctx.beginPath(); ctx.moveTo(x, -62); ctx.quadraticCurveTo(x + P / 2, -50, x + P, -62); stroke(lit('#6b7883'), 2);
-      ctx.fillStyle = lit('#fbf6ea'); ctx.fillRect(x - 5, -74, 10, 54);
-      ctx.fillStyle = lit('#d9503f'); ctx.fillRect(x - 5, -69, 10, 11);
-      ctx.fillStyle = lit('#c9c9c3'); ctx.fillRect(x + 2, -58, 3, 38);
-      if (hash(i + 70) > .58) gull(x, -74, i);
-    }
-    // Road
-    ctx.fillStyle = lit('#d8d3c6'); ctx.fillRect(view.L, -20, R, 7);
-    ctx.fillStyle = css(pal.road); ctx.fillRect(view.L, -13, R, view.B + 14);
-    ctx.fillStyle = css(mix(pal.road, [0, 0, 0], .16)); ctx.fillRect(view.L, -13, R, 3);
-    repeat(150, 1, 90, x => { ctx.fillStyle = lit('#fbf0d2', -.05); ctx.fillRect(x, 24, 78, 5); });
-  }
-
-  /* ---------- fish ---------- */
-  const MOUTH = [104, -250];
-  function fishAt(f) {
-    const u = f.a / f.dur;
-    return [lerp(f.sx, f.ex, u), -62 - 4 * 194 * u * (1 - u), u];
-  }
-  function drawFish(x, y, rot, k = 1) {
-    ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(k, k);
-    const wag = Math.sin(t * 22) * 3;
-    poly([[-13, 0], [-25, -8 + wag], [-21, wag * .5], [-25, 8 + wag]], lit('#4f86a3'));
-    ctx.beginPath(); ctx.moveTo(18, 0); ctx.quadraticCurveTo(4, -11, -15, 0); ctx.quadraticCurveTo(4, 11, 18, 0); fill(lit('#e9f3f3'));
-    ctx.beginPath(); ctx.moveTo(18, 0); ctx.quadraticCurveTo(4, -11, -15, 0); ctx.quadraticCurveTo(4, -3, 18, 0); fill(lit('#4f86a3'));
-    disc(11, -1.6, 1.5, lit('#1d2733')); ctx.restore();
-  }
-  function drawFishLayer() {
-    if (fish) {
-      const [x, y, u] = fishAt(fish), dx = fish.ex - fish.sx, dy = -4 * 194 * (1 - 2 * u);
-      ctx.save(); ctx.beginPath(); ctx.rect(view.L, view.T, view.R - view.L, -60 - view.T); ctx.clip();
-      drawFish(x, y, Math.atan2(dy, dx)); ctx.restore();
-    }
-    splashes.forEach(s => {
-      const u = s.a / .7;
-      for (let i = 0; i < 7; i++) {
-        const v = (i - 3) * 9;
-        disc(s.x + v * u * 1.6, -62 - (34 - Math.abs(v) * .7) * 4 * u * (1 - u), 2.6 * (1 - u) + .4, css(mix(pal.low, [255, 255, 255], .6), 1 - u * .6));
-      }
-      ctx.beginPath(); ctx.ellipse(s.x, -61, 8 + u * 22, 2 + u * 4, 0, 0, TAU); stroke(css(mix(pal.low, [255, 255, 255], .5), .8 * (1 - u)), 1.6);
-    });
-  }
-
-  /* ---------- bicycle ---------- */
-  const WR = 46, REAR = [-80, -46], FRONT = [84, -46], BB = [-12, -43], CR = 20;
-  const pedal = a => [BB[0] + Math.cos(a) * CR, BB[1] + Math.sin(a) * CR];
-  function wheel([x, y]) {
-    ctx.beginPath(); ctx.arc(x, y, WR - 3.5, 0, TAU); stroke(lit('#1d2733'), 7);
-    ctx.beginPath(); ctx.arc(x, y, WR - 8.5, 0, TAU); stroke(lit('#fbf0d8'), 3);
-    const rot = dist / WR;
-    ctx.beginPath();
-    for (let i = 0; i < 14; i++) {
-      const a = rot + i / 14 * TAU, b = a + (i % 2 ? .5 : -.5);
-      ctx.moveTo(x + Math.cos(b) * 5, y + Math.sin(b) * 5); ctx.lineTo(x + Math.cos(a) * (WR - 9), y + Math.sin(a) * (WR - 9));
-    }
-    stroke(lit('#dfe5e6'), 1.1); disc(x, y, 5.5, lit('#59656f'));
-  }
-  function crankArm(a) {
-    const p = pedal(a); line([BB, p], lit('#3b4650'), 5);
-    ctx.fillStyle = lit('#1d2733'); ctx.fillRect(p[0] - 9, p[1] - 2, 18, 5);
-  }
-  function bike() {
-    const Y = lit('#f7cf2e'), seat = [-36, -118], head = [56, -124], crown = [62, -101];
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // Chain
-    const turn = (dist * .9) % 8;
-    ctx.setLineDash([4, 4]); ctx.lineDashOffset = turn;
-    line([[REAR[0], REAR[1] - 6], [BB[0], BB[1] - 12]], lit('#39434d'), 2.2); ctx.lineDashOffset = -turn;
-    line([[REAR[0], REAR[1] + 6], [BB[0], BB[1] + 12]], lit('#39434d'), 2.2); ctx.setLineDash([]);
-    line([REAR, BB, seat, REAR], Y, 5); line([seat, head], Y, 6); line([BB, crown], Y, 6.5); line([head, crown], Y, 8);
-    ctx.beginPath(); ctx.moveTo(...crown); ctx.quadraticCurveTo(70, -72, FRONT[0], FRONT[1]); stroke(Y, 5.5);
-    // Mudguards
-    ctx.beginPath(); ctx.arc(REAR[0], REAR[1], WR + 4, Math.PI * .96, Math.PI * 1.72); stroke(Y, 4);
-    ctx.beginPath(); ctx.arc(FRONT[0], FRONT[1], WR + 4, Math.PI * 1.22, Math.PI * 1.82); stroke(Y, 4);
-    // Saddle
-    line([seat, [-39, -130]], lit('#b9c2c7'), 4.5);
-    ctx.beginPath(); ctx.moveTo(-64, -134); ctx.quadraticCurveTo(-62, -141, -46, -138); ctx.lineTo(-16, -136); ctx.quadraticCurveTo(-12, -133, -18, -131); ctx.quadraticCurveTo(-40, -130, -50, -125); ctx.quadraticCurveTo(-64, -126, -64, -134); fill(lit('#3a2c2a'));
-    // Stem, swept bar, bell, lamp
-    ctx.beginPath(); ctx.moveTo(...head); ctx.lineTo(52, -142); ctx.quadraticCurveTo(48, -150, 34, -147); stroke(lit('#c3ccd0'), 4.5);
-    line([[40, -148.5], [27, -146]], lit('#3a2c2a'), 7);
-    ctx.beginPath(); ctx.arc(52, -149, 6, Math.PI, 0); ctx.closePath(); fill(lit('#e9eef0'));
-    line([[57, -122], [70, -127]], lit('#39434d'), 4);
-    ctx.beginPath(); ctx.ellipse(70, -128, 6, 7, 0, 0, TAU); fill(lit('#39434d'));
-    ctx.beginPath(); ctx.ellipse(75, -128, 3, 6.5, 0, 0, TAU); fill(night > .1 ? '#fff3c0' : lit('#eef3ee'));
-    if (night > 0) {
-      const g = ctx.createLinearGradient(76, 0, 330, 0);
-      g.addColorStop(0, `rgba(255,243,192,${.45 * night})`); g.addColorStop(1, 'rgba(255,243,192,0)');
-      poly([[76, -133], [330, -84], [330, 22], [76, -123]], g);
-    }
-    disc(BB[0], BB[1], 12.5, lit('#39434d')); disc(BB[0], BB[1], 8, Y); disc(BB[0], BB[1], 3.5, lit('#39434d'));
-    if (bell > 0) for (let i = 0; i < 3; i++) {
-      const u = (1.2 - bell) * 1.5 - i * .25; if (u < 0 || u > 1) continue;
-      ctx.beginPath(); ctx.arc(52, -152, 10 + u * 34, -Math.PI * .42, -Math.PI * .02); stroke(`rgba(255,250,225,${1 - u})`, 2.5);
-    }
-  }
-  function crate() {
-    line([[-132, -99], [-60, -99]], lit('#59656f'), 3.5); line([[-118, -99], REAR], lit('#59656f'), 2.5);
-    for (let i = 0; i < Math.min(shown, 5); i++) {
-      ctx.save(); ctx.translate(-130 + i * 9, -126); ctx.rotate(-1.57 + (hash(i + 4) - .5) * .8);
-      poly([[-6, -3], [8, -3], [17, -8], [14, 0], [17, 8], [8, 3], [-6, 3]], lit(i % 2 ? '#4f86a3' : '#86b3c4')); ctx.restore();
-    }
-    poly([[-140, -129], [-84, -129], [-88, -101], [-136, -101]], lit('#b98047'));
-    ctx.beginPath();
-    for (let i = 1; i < 4; i++) { ctx.moveTo(-139 + i, -129 + i * 7); ctx.lineTo(-85 - i, -129 + i * 7); }
-    for (let i = 1; i < 6; i++) { const x = -140 + i * 9.4; ctx.moveTo(x, -128); ctx.lineTo(x + (3 - i) * .7, -102); }
-    stroke(lit('#8f5d30'), 1.5); line([[-141, -129], [-83, -129]], lit('#d39a5c'), 4);
-  }
-
-  /* ---------- pelican ---------- */
-  function leg(hip, foot, skin, down, shade) {
-    const L1 = 58, L2 = 72, dx = foot[0] - hip[0], dy = foot[1] - hip[1], d = clamp(Math.hypot(dx, dy), 20, L1 + L2 - .5);
-    const a = Math.atan2(dy, dx) - Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
-    const knee = [hip[0] + Math.cos(a) * L1, hip[1] + Math.sin(a) * L1];
-    line([hip, knee, [foot[0] - 2, foot[1] - 3]], skin, 6.5); disc(knee[0], knee[1], 4.6, skin);
-    const m = [lerp(hip[0], knee[0], .74), lerp(hip[1], knee[1], .74)];
-    tube(hip, [lerp(hip[0], m[0], .33), lerp(hip[1], m[1], .33)], [lerp(hip[0], m[0], .66), lerp(hip[1], m[1], .66)], m, 34, 9, down);
-    ctx.save(); ctx.translate(foot[0], foot[1]); ctx.rotate(Math.sin(shade) * .16);
-    ctx.beginPath(); ctx.moveTo(-9, -3); ctx.quadraticCurveTo(-3, -9, 4, -7); ctx.lineTo(22, -3); ctx.lineTo(17, -1.5); ctx.lineTo(20, 1); ctx.lineTo(-6, 0); ctx.closePath(); fill(skin); ctx.restore();
-  }
-  const WING0 = [-52, -180, -30, -204, 4, -200, 14, -182, 20, -168, 26, -158, 36, -150, 40, -146, 34, -140, 26, -142, 6, -140, -20, -142, -40, -152, -56, -160, -60, -172, -52, -180];
-  const WING1 = [-44, -160, -28, -150, 6, -156, 8, -182, 2, -216, -24, -262, -62, -296, -70, -302, -80, -298, -78, -288, -86, -254, -84, -214, -70, -184, -66, -172, -56, -164, -44, -160];
-  const TIPS0 = [-54, -174, -70, -142, -52, -148, -50, -136, -35, -144, -29, -134, -15, -142, -2, -140, -30, -156];
-  const TIPS1 = [-60, -294, -92, -306, -84, -283, -106, -280, -90, -257, -108, -247, -88, -228, -78, -204, -72, -250];
-  function wing(k, c, tips) {
-    const p = WING0.map((v, i) => lerp(v, WING1[i], k)), q = TIPS0.map((v, i) => lerp(v, TIPS1[i], k));
-    if (tips) { const pts = []; for (let i = 0; i < q.length; i += 2) pts.push([q[i], q[i + 1]]); poly(pts, tips); }
-    ctx.beginPath(); ctx.moveTo(p[0], p[1]);
-    for (let i = 2; i < p.length; i += 6) ctx.bezierCurveTo(p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5]);
-    fill(c);
-  }
-  function rider() {
-    const white = lit('#fffaf0'), shade = lit('#d5e0e2'), coal = lit('#2b3540');
-    const run = clamp((speed - 1) / 1.2, 0, 1), bob = Math.sin(crank * 2) * 1.5;
-    const up = bell > 0 ? ease(clamp(Math.min((1.2 - bell) / .22, bell / .3), 0, 1)) : 0;
-    const a1 = crank, a2 = crank + Math.PI;
-    crankArm(a2); leg([-22, -150 + bob], pedal(a2), lit('#d9803c'), shade, a2);
-    wheel(REAR); wheel(FRONT); crate(); bike();
-
-    ctx.save(); ctx.translate(-36, -134); ctx.rotate(run * .1); ctx.translate(36, 134 + bob);
-    // Far wing holds the bar
-    ctx.save(); ctx.translate(9, -2); wing(0, lit('#b9c8cd'), null); ctx.restore();
-    // Tail and body
-    poly([[-70, -164], [-112, -166], [-105, -157], [-117, -151], [-105, -146], [-110, -138], [-66, -136]], shade);
-    ctx.beginPath(); ctx.moveTo(-88, -152); ctx.bezierCurveTo(-84, -188, -42, -216, -4, -213); ctx.bezierCurveTo(24, -210, 33, -190, 24, -167);
-    ctx.bezierCurveTo(15, -145, -14, -129, -42, -129); ctx.bezierCurveTo(-64, -129, -82, -136, -88, -152); fill(white);
-    ctx.beginPath(); ctx.moveTo(-84, -144); ctx.bezierCurveTo(-60, -134, 0, -136, 24, -167); ctx.bezierCurveTo(15, -145, -14, -129, -42, -129); ctx.bezierCurveTo(-64, -129, -78, -134, -84, -144); fill(shade);
-    // Neck and head
-    const hx = 32 + run * 15 + look * 3 + open * 4, hy = -262 + run * 12 - look * 7 - bob * .6;
-    tube([2, -184], [52, -198], [-20 + run * 16, -232], [hx - 2, hy + 1], 48, 22, white);
-    const blow = Math.sin(t * 7) * 2 + run * 5;
-    for (let i = 0; i < 3; i++) {
-      ctx.beginPath(); ctx.moveTo(hx - 4, hy - 13 + i * 5); ctx.quadraticCurveTo(hx - 18, hy - 19 + i * 8 - blow, hx - 27 - run * 5 + i * 3, hy - 10 + i * 9 - blow);
-      ctx.quadraticCurveTo(hx - 15, hy - 8 + i * 7, hx - 6, hy - 3 + i * 4); fill(i === 1 ? shade : white);
-    }
-    disc(hx, hy, 15, white);
-    ctx.save(); ctx.translate(hx, hy); ctx.rotate(.1 - look * .13 - open * .04);
-    // Pouch hangs from the lower bill and swells with a fish
-    ctx.save(); ctx.translate(6, 4); ctx.rotate(open * .42);
-    const b = bulge * 20 + open * 8, jig = Math.sin(t * 19) * bulge * 2.5;
-    ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(106, 9); ctx.bezierCurveTo(88, 18 + b * .4, 66, 31 + b + jig, 38, 32 + b); ctx.bezierCurveTo(14, 32 + b * .8, -8, 20, -7, 5); ctx.closePath(); fill(lit('#f59a3c'));
-    ctx.beginPath(); ctx.moveTo(6, 20 + b * .5); ctx.quadraticCurveTo(34, 29 + b * .85, 66, 20 + b * .6); ctx.moveTo(12, 12 + b * .3); ctx.quadraticCurveTo(40, 20 + b * .5, 80, 14 + b * .3); stroke(lit('#d9762a'), 1.6);
-    line([[0, 0], [105, 10]], lit('#e8863a'), 3); ctx.restore();
-    ctx.save(); ctx.translate(6, 0); ctx.rotate(-open * .2);
-    ctx.beginPath(); ctx.moveTo(-1, -8); ctx.bezierCurveTo(36, -8, 80, 2, 110, 9); ctx.quadraticCurveTo(118, 12, 113, 21); ctx.quadraticCurveTo(109, 15, 100, 14); ctx.lineTo(-2, 5); ctx.closePath(); fill(lit('#fbd38a'));
-    ctx.beginPath(); ctx.moveTo(104, 7.6); ctx.quadraticCurveTo(118, 11, 113, 21); ctx.quadraticCurveTo(109, 15, 101, 14); ctx.closePath(); fill(lit('#e0642f'));
-    ctx.restore();
-    ctx.beginPath(); ctx.ellipse(5, -3, 9, 7.5, -.1, 0, TAU); fill(lit('#f8b9a0'));
-    const blink = t % 4.3 < .13;
-    if (blink) line([[2, -3], [9, -3]], coal, 2); else { disc(5.5, -3.5, 4, coal); disc(6.8, -4.9, 1.3, '#fff'); }
-    ctx.restore();
-    ctx.restore();
-
-    crankArm(a1);
-    leg([-32, -148 + bob], pedal(a1), lit('#f2994a'), white, a1);
-    ctx.save(); ctx.translate(-36, -134); ctx.rotate(run * .1); ctx.translate(36, 134 + bob);
-    if (up > 0) { ctx.translate(-20, -180); ctx.rotate(Math.sin(t * 15) * .13 * up); ctx.translate(20, 180); }
-    wing(up, lit('#e7eeee'), coal);
-    ctx.restore();
-  }
-
-  function draw() {
-    setPalette(hour);
-    const k = view.s * view.dpr;
-    ctx.setTransform(k, 0, 0, k, view.ox * view.dpr, view.oy * view.dpr);
-    ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
-    sky(); coast(); sea(); roadside(); drawFishLayer();
-    ctx.beginPath(); ctx.ellipse(2, 3, 138, 7, 0, 0, TAU); fill('rgba(16,24,40,.28)');
-    lift = .2; rider(); lift = 0;
-    if (speed > 1.3) {
-      const a = clamp((speed - 1.3) * .7, 0, .6); ctx.lineCap = 'round';
-      for (let i = 0; i < 6; i++) {
-        const span = view.R - view.L + 200, x = view.R + 100 - ((t * 900 + i * 271) % span), y = -285 + i * 47;
-        line([[x, y], [x + 60 + i * 8, y]], `rgba(255,255,255,${a * .6})`, 2);
-      }
-    }
-  }
-
-  /* ---------- time ---------- */
-  function step(dt) {
-    t += dt; speed += (wantSpeed - speed) * Math.min(1, dt * 3);
-    dist += dt * 150 * speed; crank = (crank + dt * 4.4 * speed) % TAU;
-    if (!dragging) hour = (hour + dt * .11) % 24;
-    openT = Math.max(0, openT - dt); open += ((openT > 0 ? 1 : 0) - open) * Math.min(1, dt * 16);
-    bulge = Math.max(0, bulge - dt * .75); bell = Math.max(0, bell - dt);
-    if (shown < caught && bulge < .15) shown = caught;
-    look += ((fish ? 1 : 0) - look) * Math.min(1, dt * 5);
-    flown.forEach((s, i) => { if (t - s > 9) flown.delete(i); });
-    for (let i = splashes.length; i--;) if ((splashes[i].a += dt) > .7) splashes.splice(i, 1);
-    if (!fish && (nextFish -= dt) <= 0) {
-      const sx = clamp(view.R - 18, 138, 310);
-      fish = { a: 0, dur: 1.9, sx, ex: 2 * MOUTH[0] - sx, demo: caught === 0 && !touched };
-      splashes.push({ x: sx, a: 0 });
-    }
-    if (fish) {
-      fish.a += dt;
-      const [x, y, u] = fishAt(fish);
-      if (fish.demo && u > .34 && openT <= 0 && u < .5) openT = .6;   // the first one is caught as a demonstration
-      if (open > .5 && Math.abs(x - MOUTH[0]) < 44 && y < MOUTH[1] + 34) {
-        fish = null; nextFish = 2.4 + Math.random() * 2; openT = 0; bulge = 1; caught++;
-        $('count').textContent = `筐里有 ${caught} 条鱼`;
-      } else if (u >= 1) { splashes.push({ x: fish.ex, a: 0 }); fish = null; nextFish = 1.8 + Math.random() * 2; }
-    }
-  }
-
-  let dragging = false, touched = false, lastClock = '', lastInk = '';
-  function syncUI() {
-    const m = Math.floor(hour * 60 / 5) * 5 % 1440, s = String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-    if (s !== lastClock) { $('clockText').textContent = lastClock = s; if (!dragging) $('clock').value = hour; $('clock').setAttribute('aria-valuetext', s); }
-    const lum = pal.top[0] * .3 + pal.top[1] * .59 + pal.top[2] * .11, ink = lum < 104 ? '#fff6e2' : '#0b2a3a';
-    if (ink !== lastInk) $('head').style.color = lastInk = ink;
-  }
-  let last = 0;
-  function frame(now) {
-    const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
-    if (!paused) step(dt);
-    draw(); syncUI(); requestAnimationFrame(frame);
-  }
-
-  /* ---------- controls ---------- */
-  function setPaused(p) { paused = p; $('btnPause').textContent = p ? '继续' : '暂停'; }
-  function gulp() { touched = true; if (paused) setPaused(false); openT = .5; }
-  function pace(fast) {
-    wantSpeed = fast ? 2.2 : 1; setPaused(false);
-    $('btnSlow').setAttribute('aria-pressed', String(!fast)); $('btnFast').setAttribute('aria-pressed', String(fast));
-  }
-  let audio = null;
-  function ding() {
-    try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
-      [0, .16].forEach(d => [2093, 3322, 5274].forEach((f, i) => {
-        const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + d;
-        o.frequency.value = f; g.gain.setValueAtTime(.09 / (i + 1), at); g.gain.exponentialRampToValueAtTime(.0001, at + .7 - i * .15);
-        o.connect(g).connect(audio.destination); o.start(at); o.stop(at + .75);
-      }));
-    } catch (e) { /* no sound available: the bell still shows */ }
-  }
-  function ring() {
-    setPaused(false); bell = 1.2; ding();
-    const P = 118;
-    for (let i = Math.floor((view.L + dist) / P) - 1; i * P - dist < view.R + P; i++) if (!flown.has(i)) flown.set(i, t);
-  }
-  canvas.addEventListener('pointerdown', gulp);
-  $('btnSlow').addEventListener('click', () => pace(false));
-  $('btnFast').addEventListener('click', () => pace(true));
-  $('btnBell').addEventListener('click', ring);
-  $('btnPause').addEventListener('click', () => setPaused(!paused));
-  const clock = $('clock');
-  clock.addEventListener('input', () => { dragging = true; hour = Math.min(23.99, +clock.value); });
-  clock.addEventListener('change', () => { dragging = false; });
-  addEventListener('keydown', e => {
-    if (e.code === 'Space' && !/BUTTON|INPUT/.test(e.target.tagName)) { e.preventDefault(); if (!e.repeat) gulp(); }
+  if (caps) [0, rings.length - 1].forEach((e, n) => {
+    const r = rings[e], base = v.length, c = [0, 1, 2].map(i => r.reduce((s, p) => s + p[i], 0) / k);
+    v.push(c, ...r); for (let b = 0; b < k; b++) { const p = base + 1 + b, q = base + 1 + (b + 1) % k; t.push(n ? [base, p, q] : [base, q, p]); }
   });
-  addEventListener('resize', resize);
-  resize();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) setPaused(true);
+  return { v, t };
+}
+const spline = (pts, n) => {                 // Catmull-Rom through rows of numbers
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) for (let s = 0; s < n; s++) {
+    const a = pts[max(i - 1, 0)], b = pts[i], c = pts[i + 1], d = pts[min(i + 2, pts.length - 1)], u = s / n;
+    out.push(b.map((_, j) => .5 * (2 * b[j] + (c[j] - a[j]) * u + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * u * u + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * u * u * u)));
+  }
+  out.push(pts[pts.length - 1]); return out;
+};
+// Sections [x, y, half height, half width] along a curve in the side plane. top < 1 flattens the upper half.
+function carve(secs, { n = 5, seg = 28, top = 1 } = {}) {
+  const s = spline(secs, n);
+  return skin(s.map((c, i) => {
+    const a = s[max(i - 1, 0)], b = s[min(i + 1, s.length - 1)], l = hypot(b[0] - a[0], b[1] - a[1]) || 1, ux = -(b[1] - a[1]) / l, uy = (b[0] - a[0]) / l, r = [];
+    for (let k = 0; k < seg; k++) { const f = k / seg * TAU, h = cos(f) * max(c[2], .002) * (cos(f) > 0 ? top : 1); r.push([c[0] + ux * h, c[1] + uy * h, sin(f) * max(c[3], .002)]); }
+    return r;
+  }));
+}
+function tube(pts, rad, { seg = 12, n = 1, loop = false } = {}) {
+  const p = n > 1 ? spline(pts, n) : pts, R = typeof rad === 'function' ? rad : () => rad, rings = []; let u = null;
+  p.forEach((c, i) => {
+    const a = loop ? p[(i + p.length - 1) % p.length] : p[max(i - 1, 0)], b = loop ? p[(i + 1) % p.length] : p[min(i + 1, p.length - 1)], d = norm(sub(b, a));
+    if (!u) u = abs(d[1]) < .9 ? [0, 1, 0] : [1, 0, 0];
+    u = norm(sub(u, d.map(x => x * dot(u, d)))); const w = cross(d, u), r = R(i / (p.length - 1)), ring = [];
+    for (let k = 0; k < seg; k++) { const f = k / seg * TAU; ring.push([0, 1, 2].map(j => c[j] + (u[j] * cos(f) + w[j] * sin(f)) * r)); }
+    rings.push(ring);
+  });
+  if (loop) rings.push(rings[0]);
+  return skin(rings, !loop);
+}
+const rod = (a, b, r, r2 = r, seg = 14) => tube([a, b], u => lerp(r, r2, u), { seg });
+function lathe(prof, seg = 32) {             // profile [radius, y]; corners sharper than ~35 degrees stay crisp
+  const solids = []; let run = [prof[0]];
+  for (let i = 1; i < prof.length; i++) {
+    run.push(prof[i]);
+    const a = prof[i - 1], b = prof[i], c = prof[i + 1];
+    const turn = c ? abs(atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]))) : 9;
+    if (turn > .6) { solids.push(skin(run.map(([r, y]) => Array.from({ length: seg }, (_, k) => [cos(k / seg * TAU) * max(r, 1e-4), y, -sin(k / seg * TAU) * max(r, 1e-4)])), false)); run = [prof[i]]; }
+  }
+  return join(solids);
+}
+const join = list => { const v = [], t = []; list.forEach(s => { const b = v.length; v.push(...s.v); t.push(...s.t.map(q => q.map(i => i + b))); }); return { v, t }; };
+const ball = (seg = 24, rows = 14) => lathe(Array.from({ length: rows + 1 }, (_, i) => [sin(i / rows * Math.PI), -cos(i / rows * Math.PI)]), seg);
+function block(w, h, d, r = .03) {           // box with rounded edges
+  const H = [w / 2, h / 2, d / 2], v = [], t = [], list = q => [-q, -q + r * .35, -q + r, q - r, q - r * .35, q];
+  for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) {
+    const a = (ax + 1) % 3, b = (ax + 2) % 3, base = v.length;
+    for (const i of list(H[a])) for (const j of list(H[b])) {
+      const p = []; p[ax] = sg * H[ax]; p[a] = i; p[b] = j;
+      const inner = p.map((x, k) => clamp(x, -H[k] + r, H[k] - r)), n = norm(sub(p, inner)); v.push(inner.map((x, k) => x + n[k] * r));
+    }
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const p = base + i * 6 + j; t.push(...(sg > 0 ? [[p, p + 6, p + 1], [p + 1, p + 6, p + 7]] : [[p, p + 1, p + 6], [p + 1, p + 7, p + 6]])); }
+  }
+  return { v, t };
+}
+function plate(outline, z0, z1) {            // star-shaped outline cut from a board
+  const ring = z => outline.map(p => [p[0], p[1], z]), e = .25 * (z1 - z0), c = [0, 1].map(i => outline.reduce((s, p) => s + p[i], 0) / outline.length);
+  const inset = z => outline.map(p => { const d = hypot(p[0] - c[0], p[1] - c[1]) || 1, k = 1 - e / d; return [c[0] + (p[0] - c[0]) * k, c[1] + (p[1] - c[1]) * k, z]; });
+  return skin([inset(z0), ring(z0 + e), ring(z1 - e), inset(z1)]);
+}
+const torus = (R, r, seg = 64, s2 = 12) => tube(Array.from({ length: seg }, (_, i) => [cos(i / seg * TAU) * R, sin(i / seg * TAU) * R, 0]), r, { seg: s2, loop: true });
+const MOD = .06, pitch = N => MOD * N / 2;
+function gear(N, th, hole, arms) {           // toothed ring, spokes and hub, facing z
+  const R = pitch(N), out = [], inn = [], step = TAU / N;
+  for (let i = 0; i < N; i++) for (const [a, r] of [[-.29, R - .042], [-.14, R + .038], [.14, R + .038], [.29, R - .042]]) { out.push([cos((i + a) * step) * r, sin((i + a) * step) * r]); inn.push([cos((i + a) * step) * hole, sin((i + a) * step) * hole]); }
+  const L = (o, z) => o.map(p => [p[0], p[1], z]), h = th / 2, parts = [];
+  for (const [a, b] of [[L(out, -h), L(out, h)], [L(out, h), L(inn, h)], [L(inn, h), L(inn, -h)], [L(inn, -h), L(out, -h)]])
+    for (let k = 0; k < a.length; k++) { const q = (k + 1) % a.length; parts.push({ v: [a[k], a[q], b[q], b[k]], t: [[0, 1, 2], [0, 2, 3]] }); }
+  const g = join(parts);
+  const hub = moved(lathe([[0, -h * 1.5], [.13, -h * 1.5], [.15, -h * 1.2], [.15, h * 1.2], [.13, h * 1.5], [0, h * 1.5]], 24), M.rx(Math.PI / 2));
+  const sp = []; for (let i = 0; i < arms; i++) sp.push(moved(block(hole - .02, .13, th * .6, .015), M.of(M.rz(i / arms * TAU), M.t(hole / 2 + .02, 0))));
+  return [g, hub, ...sp];
+}
+const moved = (s, m) => ({ v: s.v.map(p => M.pt(m, p)), t: s.t });
+
+/* ---- paint pots: colour and finish (0 lacquer, 1 bare wood, 2 brass, 3 rubber, 4 table, 5 name plate) ---- */
+const P = {
+  white: ['#f7f2e8', 0], grey: ['#cfd6d6', 0], coal: ['#262c31', 0], bill: ['#f4bd4e', 0], pouch: ['#ee8626', 0], lip: ['#c9601d', 0], hook: ['#cf4526', 0],
+  leg: ['#e87c28', 0], red: ['#d03420', 0], cream: ['#efe5cd', 0], blush: ['#f0a68f', 0], fish: ['#4fa9c6', 0], belly: ['#e6eff0', 0], road: ['#41525f', 0], leaf: ['#5d9b4c', 0], leaf2: ['#3f7f48', 0],
+  beech: ['#d09a5e', 1], post: ['#d09a5e', 6], walnut: ['#8b5430', 1], dark: ['#553320', 1], brass: ['#d6a13f', 2], steel: ['#b9bfc2', 2], tyre: ['#24211f', 3], table: ['#1d4f44', 4], plaque: ['#d6a13f', 5]
+};
+const linear = h => [1, 3, 5].map(i => Math.pow(parseInt(h.slice(i, i + 2), 16) / 255, 2.2));
+class Part {
+  constructor(pivot = ID) { this.pos = []; this.nrm = []; this.col = []; this.m = pivot; }
+  add(solid, paint, m = ID) {
+    if (Array.isArray(solid)) { solid.forEach(s => this.add(s, paint, m)); return this; }
+    const v = solid.v.map(p => M.pt(m, p)), n = v.map(() => [0, 0, 0]); let vol = 0;
+    for (const [a, b, c] of solid.t) { const f = cross(sub(v[b], v[a]), sub(v[c], v[a])); vol += dot(v[a], f); for (const i of [a, b, c]) { n[i][0] += f[0]; n[i][1] += f[1]; n[i][2] += f[2]; } }
+    const flip = vol < 0 ? -1 : 1, c = [...linear(P[paint][0]), P[paint][1]];
+    for (const t of solid.t) for (const i of t) { const q = norm(n[i]); this.pos.push(...v[i]); this.nrm.push(q[0] * flip, q[1] * flip, q[2] * flip); this.col.push(...c); }
+    return this;
+  }
+}
+
+/* ---- measurements. x forward, y up, z towards the viewer; a wheel has radius 1 and touches y = 0 ---- */
+const REAR = [-1.55, 1], FRONT = [1.6, 1], BB = [-.2, .95], CRANK = .42;
+const Nk = 40, Na = 12, Nm = 20, Np = 22, GZ = .55;
+const K = [-.242, -1.2], A = [-1.55, -.35], F = [1.6, -.35], Mx = [1.455, -1.8], Px = [2.655, -1.416], ARM = .86, KNOB = 1.62;
+const CAM = { r: .42, e: .24, z: -.45 };
+const HIP = [-.42, 3.2], L1 = 1.28, L2 = 1.42, LEGZ = .44;
+const NECK = [.3, 4.0], HEAD = [.62, 5.98], SHOULDER = [.12, 4.35, .6], WRIST = [.3, .08, 1.05];
+
+function build() {
+  const all = {}, part = (name) => (all[name] = new Part());
+  const Zrot = M.rx(Math.PI / 2), both = f => { f(1); f(-1); };
+
+  /* box and stage */
+  const base = part('base');
+  base.add(block(6.9, .5, 2.75, .07), 'walnut', M.t(.3, -2.8));
+  base.add(block(6.6, .08, 2.5, .03), 'beech', M.t(.3, -2.53));
+  base.add(block(.16, 2.65, 2.3, .03), 'post', M.t(-2.92, -1.2)).add(block(.16, 2.65, 2.3, .03), 'post', M.t(3.52, -1.2));
+  base.add(block(6.3, 2.6, .08, .02), 'dark', M.t(.3, -1.2, -1.12));
+  base.add(block(6.75, .12, 1.12, .03), 'beech', M.t(.3, .15, .72)).add(block(6.75, .12, 1.12, .03), 'beech', M.t(.3, .15, -.72));
+  for (const [a, b] of [[-3.075, -2.24], [-.86, .91], [2.29, 3.675]]) base.add(block(b - a, .12, .36, .02), 'beech', M.t((a + b) / 2, .15, 0));
+  base.add(block(6.4, .03, .62, .012), 'road', M.t(.3, .218, .52)).add(block(6.4, .03, .62, .012), 'road', M.t(.3, .218, -.52));
+  for (let x = -2.6; x < 3.5; x += .78) base.add(block(.4, .02, .06, .008), 'cream', M.t(x, .236, .66));
+  for (const x of [-2.75, 3.35]) for (const z of [1, -1]) base.add(lathe([[0, 0], [.2, 0], [.24, -.05], [.2, -.16], [.12, -.2], [0, -.2]], 20), 'brass', M.t(x, -3.04, z * 1.05));
+  for (const z of [1.22]) for (const x of [-2.92, 3.52]) for (const y of [-2.2, -.2]) base.add(ball(12, 6), 'brass', M.of(M.t(x, y, z - .06), M.s(.045, .045, .03)));
+  // turned trees and a milestone
+  const tree = (x, z, s, c) => { base.add(rod([x, .2, z], [x, .2 + .5 * s, z], .05 * s, .04 * s), 'walnut'); base.add(lathe([[0, 0], [.2, .02], [.31, .16], [.33, .34], [.27, .6], [.15, .86], [.05, 1.02], [0, 1.06]], 24), c, M.of(M.t(x, .2 + .4 * s, z), M.s(s))); };
+  tree(-2.62, -.98, 1.25, 'leaf2'); tree(-2.02, -1.08, .85, 'leaf'); tree(.5, -1.1, .95, 'leaf2');
+  base.add(block(.26, .42, .16, .06), 'cream', M.t(2.95, .42, -1)).add(block(.265, .12, .165, .03), 'red', M.t(2.95, .58, -1));
+  // shafts, belt and the post that carries the bicycle
+  for (const [p, z] of [[A, .72], [F, .3], [Mx, .72], [Px, .72]]) { base.add(rod([...p, -1.1], [...p, z], .05), 'steel'); base.add(lathe([[0, 0], [.13, 0], [.13, .05], [.09, .08], [0, .08]], 20), 'brass', M.of(M.t(...p, -1.08), Zrot)); }
+  base.add(rod([BB[0], .2, 0], [BB[0], .85, 0], .055), 'brass').add(lathe([[0, 0], [.17, 0], [.17, .03], [.08, .07], [0, .07]], 24), 'brass', M.t(BB[0], .21, 0));
+  const belt = []; for (let i = 0; i <= 16; i++) { const f = Math.PI / 2 + i / 16 * Math.PI; belt.push([A[0] + cos(f) * .27, A[1] + sin(f) * .27, -.62]); } for (let i = 0; i <= 16; i++) { const f = -Math.PI / 2 + i / 16 * Math.PI; belt.push([F[0] + cos(f) * .27, F[1] + sin(f) * .27, -.62]); }
+  base.add(tube(belt, .035, { seg: 8, loop: true }), 'tyre');
+  base.add(lathe([[0, 0], [.1, 0], [.1, .08], [.07, .11], [0, .11]], 20), 'brass', M.t(Px[0], .2, CAM.z));
+  part('plaque').add({ v: [[-1.5, -.2, 0], [1.5, -.2, 0], [1.5, .2, 0], [-1.5, .2, 0]], t: [[0, 1, 2], [0, 2, 3]] }, 'plaque'); all.plaque.m = M.t(.3, -2.8, 1.385);
+  part('table').add({ v: [[-11, 0, -11], [-11, 0, 11], [11, 0, 11], [11, 0, -11]], t: [[0, 1, 2], [0, 2, 3]] }, 'table'); all.table.m = M.t(0, -3.24);
+  // two flat sheets have no volume, so set their normals by hand
+  all.plaque.nrm = all.plaque.nrm.map((_, i) => i % 3 === 2 ? 1 : 0); all.table.nrm = all.table.nrm.map((_, i) => i % 3 === 1 ? 1 : 0);
+
+  /* gears */
+  part('gK').add(gear(Nk, .16, .98, 6), 'brass').add(rod([0, 0, -1.6], [0, 0, .98], .06), 'steel')
+    .add(block(ARM + .24, .17, .09, .04), 'red', M.t(ARM / 2, 0, .9)).add(lathe([[0, 0], [.14, 0], [.14, .08], [.08, .12], [0, .12]], 24), 'brass', M.of(M.t(0, 0, .93), Zrot))
+    .add(rod([ARM, 0, .9], [ARM, 0, 1.02], .05), 'steel').add(lathe([[0, 0], [.1, 0], [.12, .05], [.1, .14], [.15, .3], [.16, .42], [.11, .52], [0, .55]], 24), 'cream', M.of(M.t(ARM, 0, .97), Zrot));
+  const pulley = [[0, -.06], [.31, -.06], [.31, -.04], [.25, 0], [.31, .04], [.31, .06], [0, .06]];
+  const roller = (p, g) => { if (g) p.add(gear(Na, .16, .2, 0), 'brass', M.t(0, 0, GZ)); p.add(lathe([[0, -.17], [.33, -.17], [.35, -.15], [.35, .15], [.33, .17], [0, .17]], 32), 'walnut', Zrot); p.add(lathe(pulley, 28), 'beech', M.of(M.t(0, 0, -.62), Zrot)); p.add(block(.5, .07, .02, .008), 'cream', M.t(0, 0, .175)); };
+  roller(part('gA'), true); roller(part('gF'), false);
+  part('gM').add(gear(Nm, .16, .42, 4), 'brass'); part('gP').add(gear(Np, .16, .47, 5), 'brass');
+  all.gP.add(lathe([[0, -.07], [CAM.r - .02, -.07], [CAM.r, -.05], [CAM.r, .05], [CAM.r - .02, .07], [0, .07]], 40), 'red', M.of(M.t(CAM.e, 0, CAM.z - GZ), Zrot));
+
+  /* the fish on its wire, pushed up by the cam */
+  part('rod').add(lathe([[0, 0], [.26, 0], [.28, .03], [.26, .07], [.06, .1], [0, .1]], 24), 'walnut', M.t(0, 0)).add(tube([[0, .05, 0], [0, 2.5, 0], [0, 4.9, 0], [.04, 6.2, .02], [.34, 6.95, .2], [.74, 6.9, .4], [.86, 6.62, .45]], .03, { seg: 10, n: 6 }), 'brass');
+  part('fish').add(carve([[-.42, 0, .04, .02], [-.28, .0, .1, .055], [0, .01, .17, .1], [.24, 0, .13, .085], [.4, -.01, .03, .03]], { seg: 20 }), 'fish')
+    .add(carve([[-.26, -.05, .05, .045], [0, -.07, .11, .094], [.25, -.05, .08, .075], [.36, -.03, .02, .02]], { seg: 18 }), 'belly')
+    .add(plate([[-.14, .1], [.1, .14], [.02, .28], [-.16, .26]], -.015, .015), 'red').add(rod([0, .12, 0], [0, .34, 0], .012), 'brass');
+  both(s => all.fish.add(ball(12, 8), 'coal', M.of(M.t(.27, .035, s * .073), M.s(.026))).add(ball(12, 8), 'red', M.of(M.t(.06, -.02, s * .1), M.rz(-.4), M.s(.1, .035, .012))));
+  part('fishTail').add(plate([[0, .03], [-.2, .2], [-.28, .18], [-.19, 0], [-.28, -.18], [-.2, -.2], [0, -.03]], -.018, .018), 'fish');
+
+  /* bicycle */
+  const bike = part('bike'), T = (a, b, r, c = 'red') => bike.add(rod(a, b, r), c), seat = [-.72, 2.5, 0], ht = [1.03, 2.68, 0], hb = [1.2, 2.12, 0];
+  T(seat, ht.map((v, i) => i === 1 ? v - .12 : v), .052); T([...BB, 0], [1.16, 2.24, 0], .062); T([...BB, 0], [-.76, 2.62, 0], .056); T(hb, ht, .08);
+  bike.add(torus(.083, .016, 24, 8), 'brass', M.of(M.t(1.03, 2.68), M.rz(.295), M.rx(Math.PI / 2))).add(torus(.083, .016, 24, 8), 'brass', M.of(M.t(1.2, 2.12), M.rz(.295), M.rx(Math.PI / 2)));
+  both(s => {
+    T([BB[0], BB[1], s * .07], [...REAR, s * .15], .034); T([seat[0], seat[1] - .03, s * .05], [...REAR, s * .15], .03);
+    bike.add(tube([[1.215, 2.06, s * .03], [1.25, 1.98, s * .14], [1.36, 1.6, s * .15], [1.48, 1.22, s * .15], [1.6, 1, s * .15]], u => lerp(.048, .03, u), { n: 5 }), 'red');
+    for (const c of [REAR, FRONT]) bike.add(ball(12, 8), 'brass', M.of(M.t(...c, s * .185), M.s(.055, .055, .035)));
+    bike.add(tube([[.98, 2.98, 0], [1.08, 3.02, s * .25], [1.06, 3.05, s * .5], [.82, 3.06, s * .68], [.5, 3.04, s * .74]], .035, { n: 6 }), 'steel').add(rod([.76, 3.06, s * .695], [.44, 3.035, s * .75], .055), 'walnut');
+  });
+  bike.add(ball(16, 8), 'red', M.of(M.t(1.22, 2.02), M.s(.09, .08, .17)));
+  bike.add(tube([[1.03, 2.66, 0], [.99, 2.86, 0], [.98, 2.98, 0]], .042, { n: 4 }), 'steel');
+  const guard = (c, a, b, e) => bike.add(tube(Array.from({ length: 25 }, (_, i) => { const f = lerp(a, b, i / 24); return [c[0] + cos(f) * 1.09, c[1] + sin(f) * 1.09, 0]; }), .022, { seg: 8 }), 'red', M.s(1, 1, 3.4)) && e;
+  guard(REAR, .75, 3.25); guard(FRONT, .25, 2.35);
+  T([-.755, 2.6, 0], [-.79, 2.84, 0], .04, 'steel');
+  bike.add(carve([[-1.28, 2.9, .05, .2], [-1.16, 2.92, .1, .27], [-.9, 2.9, .085, .22], [-.6, 2.89, .06, .09], [-.4, 2.87, .045, .06], [-.33, 2.86, .015, .03]], { seg: 20 }), 'walnut');
+  bike.add(lathe([[0, 0], [.1, 0], [.1, .02], [.075, .075], [.03, .1], [0, .105]], 20), 'brass', M.t(1.06, 3.08, .34));
+  bike.add(ball(20, 12), 'brass', M.of(M.t(1.36, 2.5), M.s(.14, .15, .15))).add(ball(20, 10), 'cream', M.of(M.t(1.43, 2.5), M.s(.1, .13, .13))); T([1.1, 2.46, 0], [1.28, 2.48, 0], .03, 'steel');
+  const wheel = part('wheelR'); wheel.add(torus(.93, .07, 72, 14), 'tyre').add(torus(.85, .035, 72, 10), 'cream');
+  for (let i = 0; i < 20; i++) { const s = i % 2 ? 1 : -1, a = i / 20 * TAU, b = a + (i % 4 < 2 ? .7 : -.7); wheel.add(rod([cos(b) * .07, sin(b) * .07, s * .07], [cos(a) * .84, sin(a) * .84, 0], .009, .009, 6), 'steel'); }
+  wheel.add(lathe([[0, -.12], [.05, -.12], [.05, -.09], [.085, -.085], [.085, -.06], [.045, -.05], [.045, .05], [.085, .06], [.085, .085], [.05, .09], [.05, .12], [0, .12]], 20), 'brass', Zrot);
+  all.wheelF = { ...wheel, m: ID };
+  // chainring, cranks, pedals, chain links
+  const ring = (R, n) => plate(Array.from({ length: n * 2 }, (_, i) => [cos(i / n / 2 * TAU) * (R + (i % 2 ? .022 : -.012)), sin(i / n / 2 * TAU) * (R + (i % 2 ? .022 : -.012))]), -.014, .014);
+  part('crank').add(ring(.3, 24), 'brass', M.t(0, 0, .13)).add(rod([0, 0, -.24], [0, 0, .24], .045), 'steel');
+  both(s => all.crank.add(block(CRANK + .12, .085, .05, .02), 'steel', M.t(s * CRANK / 2, 0, s * .24)).add(rod([s * CRANK, 0, s * .24], [s * CRANK, 0, s * .6], .025), 'steel'));
+  part('sprocket').add(ring(.15, 12), 'brass', M.t(0, 0, .13));
+  for (let i = 0; i < 46; i++) all['link' + i] = i ? { ...all.link0 } : new Part().add(block(.07, .034, .045, .012), 'steel');
+  both(s => part('pedal' + (s > 0 ? 'R' : 'L')).add(block(.3, .06, .26, .02), 'coal'));
+
+  /* pelican */
+  const body = part('body');
+  body.add(carve([[-1.92, 3.2, .03, .04], [-1.72, 3.24, .25, .28], [-1.3, 3.38, .5, .52], [-.75, 3.6, .74, .7], [-.15, 3.86, .82, .74], [.3, 4.03, .72, .65], [.6, 4.13, .54, .5], [.8, 4.2, .28, .27], [.88, 4.23, .04, .05]], { n: 7, seg: 40 }), 'white');
+  for (let i = -2; i <= 2; i++) body.add(ball(18, 10), i % 2 ? 'grey' : 'white', M.of(M.t(-1.72, 3.22 + .03 * abs(i)), M.ry(i * .24), M.rz(-.04), M.t(-.34, 0), M.s(.48, .045, .13)));
+  both(s => body.add(lathe([[0, 0], [.1, 0], [.1, .03], [.06, .06], [0, .06]], 20), 'brass', M.of(M.t(SHOULDER[0], SHOULDER[1], s * (SHOULDER[2] + .02)), M.rx(s * Math.PI / 2))));
+  const neck = part('neck');
+  neck.add(carve([[.05, 3.85, .2, .2], [.25, 4.1, .34, .34], [.46, 4.42, .37, .36], [.6, 4.78, .3, .285], [.53, 5.14, .235, .22], [.43, 5.5, .2, .19], [.47, 5.8, .205, .195], [.62, 6.02, .2, .2]], { n: 7, seg: 32 }), 'white');
+  const head = part('head');
+  head.add(carve([[.3, 5.98, .03, .04], [.38, 6.01, .17, .16], [.58, 6.06, .27, .235], [.8, 6.05, .25, .21], [.98, 6.0, .16, .15], [1.06, 5.98, .05, .06]], { n: 6, seg: 32 }), 'white');
+  head.add(carve([[.86, 6.06, .03, .07], [.98, 6.05, .13, .155], [1.3, 5.99, .1, .14], [1.8, 5.88, .07, .115], [2.35, 5.755, .052, .12], [2.75, 5.66, .046, .135], [2.96, 5.61, .03, .08], [3.0, 5.6, .01, .02]], { n: 6, seg: 24 }), 'bill');
+  head.add(tube([[1.0, 6.17, 0], [1.4, 6.075, 0], [1.9, 5.935, 0], [2.4, 5.8, 0], [2.8, 5.705, 0]], u => lerp(.034, .02, u), { n: 4, seg: 10 }), 'hook');
+  head.add(tube([[2.78, 5.685, 0], [2.93, 5.64, 0], [3.03, 5.57, 0], [3.03, 5.47, 0]], u => lerp(.055, .018, u), { n: 5, seg: 12 }), 'hook');
+  both(s => head.add(ball(20, 12), 'blush', M.of(M.t(.83, 6.08, s * .165), M.ry(s * -.28), M.s(.15, .125, .065))).add(ball(20, 12), 'coal', M.of(M.t(.845, 6.095, s * .205), M.s(.072, .072, .042))).add(ball(10, 6), 'cream', M.of(M.t(.872, 6.124, s * .238), M.s(.021))));
+  for (let i = 0; i < 5; i++) head.add(ball(14, 8), i % 2 ? 'grey' : 'white', M.of(M.t(.42, 6.14 - i * .045, (i % 2 - .5) * .07), M.rz(-.55 + i * .22), M.t(-.2, 0), M.s(.27 - i * .015, .03, .045)));
+  const jaw = part('jaw');
+  const bag = carve([[.74, 5.93, .06, .07], [.9, 5.925, .24, .15], [1.2, 5.885, .44, .19], [1.6, 5.8, .47, .185], [2.05, 5.71, .33, .15], [2.5, 5.62, .14, .12], [2.85, 5.545, .03, .07], [2.92, 5.53, .01, .02]], { n: 6, seg: 30, top: .1 }); jaw.add(bag, 'pouch');
+  both(s => jaw.add(tube([[.82, 5.95, s * .11], [1.2, 5.9, s * .185], [1.6, 5.815, s * .18], [2.05, 5.725, s * .145], [2.5, 5.63, s * .115], [2.9, 5.54, s * .02]], .024, { n: 4, seg: 10 }), 'bill'));
+  for (const r of [9, 13, 17, 21]) jaw.add(tube(Array.from({ length: 17 }, (_, i) => bag.v[r * 30 + 7 + i]), u => .004 + .012 * sin(u * Math.PI), { seg: 8 }), 'lip');
+
+  /* wings, feather by feather: an inner board to the wrist and an outer board beyond it */
+  const feather = (p, root, dir, len, w, paint, y, s, dip = 0) => p.add(ball(16, 8), paint, M.of(M.t(root[0], root[1] + y, root[2] * s), M.ry(s * dir), M.rz(dip), M.t(-len * .46, 0), M.s(len * .54, .026, w)));
+  both(s => {
+    const side = s > 0 ? 'R' : 'L', inner = part('wingIn' + side), outer = part('wingOut' + side);
+    inner.add(tube([[0, 0, 0], [.16, .06, s * .45], [WRIST[0], WRIST[1], s * WRIST[2]]], u => lerp(.15, .1, u), { n: 8 }), 'white').add(ball(16, 10), 'white', M.s(.16));
+    for (let i = 0; i < 8; i++) { const u = i / 7, r = [lerp(0, WRIST[0], u) - .02, lerp(0, WRIST[1], u), lerp(.04, WRIST[2], u)]; feather(inner, r, lerp(-.05, .22, u), lerp(1.12, 1.22, u), .125, i % 2 ? 'coal' : 'coal', -.05 - (i % 2) * .012, s); feather(inner, r, lerp(-.05, .2, u), lerp(.8, .86, u), .12, 'grey', -.005 - (i % 2) * .012, s); feather(inner, r, lerp(-.05, .18, u), .46, .115, 'white', .045 - (i % 2) * .012, s); }
+    outer.add(tube([[0, 0, 0], [-.02, .02, s * .4], [-.2, .02, s * .85]], u => lerp(.1, .035, u), { n: 8 }), 'white').add(ball(16, 10), 'white', M.s(.112));
+    for (let i = 0; i < 9; i++) { const u = i / 8, r = [lerp(0, -.18, u * u), .02 * u, .82 * u]; feather(outer, r, lerp(.26, 1.22, u), lerp(1.22, 1.15, u) + .16 * sin(u * 3), .105, 'coal', -.05 - i * .004, s, .02 * u); if (i < 8) feather(outer, r, lerp(.22, 1.12, u), lerp(.84, .62, u), .105, 'grey', -.008 - (i % 2) * .01, s); if (i < 7) feather(outer, r, lerp(.2, 1.0, u), lerp(.46, .36, u), .1, 'white', .035 - (i % 2) * .01, s); }
+  });
+
+  /* legs */
+  both(s => {
+    const side = s > 0 ? 'R' : 'L';
+    part('thigh' + side).add(carve([[-.16, 0, .05, .05], [-.04, 0, .25, .2], [.25, 0, .28, .2], [.6, 0, .18, .14], [.88, 0, .095, .085], [.95, 0, .06, .06]], { n: 5, seg: 24 }), 'white').add(rod([.85, 0, 0], [L1, 0, 0], .06, .055), 'leg').add(ball(16, 10), 'leg', M.of(M.t(L1, 0), M.s(.095))).add(rod([L1, 0, -.11], [L1, 0, .11], .035), 'brass');
+    part('shin' + side).add(rod([0, 0, 0], [L2 - .04, 0, 0], .056, .046), 'leg');
+    const toes = [[-.2, -.045], [-.12, -.08], [.02, -.07], [.5, -.25], [.42, -.11], [.56, 0], [.42, .11], [.5, .25], [.02, .07], [-.12, .08], [-.2, .045]];
+    part('foot' + side).add(plate(toes, -.025, .025), 'leg', M.of(M.t(0, .06), M.rx(Math.PI / 2))).add(ball(14, 8), 'leg', M.of(M.t(-.03, .09), M.s(.075)));
+  });
+  return all;
+}
+
+/* ---- the mechanism: one number, the handle angle, moves everything through real ratios ---- */
+const RATIO = { roller: Nk / Na, wheel: Nk / Na * .35, pedal: Nk / Na * .35 / 2 };
+const mesh = (c1, a1, n1, c2, n2) => { const d = atan2(c2[1] - c1[1], c2[0] - c1[0]); return d + Math.PI - Math.PI / n2 + (d - a1) * n1 / n2; };
+const chainPath = (() => {                   // open loop round chainring and sprocket
+  const R = .3, r = .15, dx = REAR[0] - BB[0], dy = REAR[1] - BB[1], D = hypot(dx, dy), a = atan2(dy, dx), b = acos((R - r) / D), run = sqrt(D * D - (R - r) ** 2), big = R * (TAU - 2 * b), small = r * 2 * b;
+  return { total: big + small + 2 * run, at(s) {
+    const L = this.total; s = (s % L + L) % L;
+    const on = (c, q, f) => [c[0] + cos(f) * q, c[1] + sin(f) * q, f - Math.PI / 2];
+    if (s < big) return on(BB, R, a - b - s / R); s -= big;
+    const p1 = on(BB, R, a + b), p2 = on(REAR, r, a + b), p3 = on(REAR, r, a - b), p4 = on(BB, R, a - b);
+    if (s < run) return [lerp(p1[0], p2[0], s / run), lerp(p1[1], p2[1], s / run), atan2(p2[1] - p1[1], p2[0] - p1[0])]; s -= run;
+    if (s < small) return on(REAR, r, a + b - s / r); s -= small;
+    return [lerp(p3[0], p4[0], s / run), lerp(p3[1], p4[1], s / run), atan2(p4[1] - p3[1], p4[0] - p3[0])];
+  } };
+})();
+function pose(q, turn) {                     // turn: how far the handle has gone clockwise
+  const set = (n, m) => { q[n].m = m; }, at = (p, a, z = 0) => M.mul(M.t(p[0], p[1], z), M.rz(a));
+  const aK = -turn, aA = mesh(K, aK, Nk, A, Na), aM = mesh(K, aK, Nk, Mx, Nm), aP = mesh(Mx, aM, Nm, Px, Np);
+  set('gK', at(K, aK, GZ)); set('gA', at(A, aA)); set('gF', at(F, aA)); set('gM', at(Mx, aM, GZ)); set('gP', at(Px, aP, GZ));
+  const lift = Px[1] + CAM.e * sin(aP) + CAM.r, s = sin(aP);
+  set('rod', M.t(Px[0], lift, CAM.z));
+  const fy = lift + 6.3, fish = M.of(M.t(Px[0] + .86, fy, 0), M.rz(.12 + .16 * cos(aP)), M.ry(.14 * sin(turn * 2.1)));
+  set('fish', fish); set('fishTail', M.of(fish, M.t(-.38, 0), M.ry(.5 * sin(turn * 5.2))));
+  const w = -turn * RATIO.wheel, pd = -turn * RATIO.pedal - .5;
+  set('wheelR', at(REAR, w)); set('wheelF', at(FRONT, w)); set('sprocket', at(REAR, w)); set('crank', at(BB, pd));
+  for (let i = 0; i < 46; i++) { const c = chainPath.at(i / 46 * chainPath.total - pd * .3); set('link' + i, at(c, c[2], .13)); }
+  // the bird rocks on the saddle, reaches for the fish and beats its wings
+  const rock = M.about(-.8, 2.95, .018 * sin(pd * 2));
+  set('body', rock);
+  const nod = .05 + .07 * s, nk = M.mul(rock, M.about(...NECK, nod - .06)), hd = M.mul(nk, M.about(...HEAD, -.1 + .1 * s));
+  set('neck', nk); set('head', hd); set('jaw', M.mul(hd, M.about(.84, 5.95, -.06 - .24 * max(0, s * .8 + .2))));
+  for (const g of [1, -1]) {
+    const S = g > 0 ? 'R' : 'L', beat = turn * 1.1, up = .42 + .34 * sin(beat), tip = .12 + .34 * sin(beat - .9);
+    const wi = M.of(rock, M.t(SHOULDER[0], SHOULDER[1], g * SHOULDER[2]), M.rx(-g * up), M.rz(.1));
+    set('wingIn' + S, wi); set('wingOut' + S, M.of(wi, M.t(WRIST[0], WRIST[1], g * WRIST[2]), M.rx(-g * tip)));
+    const f = g > 0 ? pd : pd + Math.PI, px = BB[0] + cos(f) * CRANK, py = BB[1] + sin(f) * CRANK, tilt = -.1 + .16 * sin(f);
+    set('pedal' + S, M.of(M.t(px, py, g * LEGZ), M.rz(tilt)));
+    const foot = M.of(M.t(px, py, g * LEGZ), M.rz(tilt), M.t(.02, 0)); set('foot' + S, foot);
+    const an = M.pt(foot, [-.03, .1, 0]), dx = an[0] - HIP[0], dy = an[1] - HIP[1], D = min(hypot(dx, dy), L1 + L2 - .004);
+    const a1 = atan2(dy, dx) + acos((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D)), kx = HIP[0] + cos(a1) * L1, ky = HIP[1] + sin(a1) * L1;
+    set('thigh' + S, M.of(M.t(HIP[0], HIP[1], g * LEGZ), M.rz(a1))); set('shin' + S, M.of(M.t(kx, ky, g * LEGZ), M.rz(atan2(an[1] - ky, an[0] - kx))));
+  }
+}
+const LIGHT = norm([.52, .82, .62]), BOUND = { c: [.3, 1.7, 0], r: 6.4 };
+function look(eye, at, up = [0, 1, 0]) {
+  const z = norm(sub(eye, at)), x = norm(cross(up, z)), y = cross(z, x);
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1];
+}
+const ortho = (r, d) => [1 / r, 0, 0, 0, 0, 1 / r, 0, 0, 0, 0, -1 / d, 0, 0, 0, 0, 1];
+const lightView = (d, up) => M.mul(ortho(BOUND.r, 12), look(BOUND.c.map((v, i) => v + d[i]), BOUND.c, up));
+function camera(w, h, foot, yaw, tilt) {     // fits the toy in the space above the footer
+  const fov = 26 * Math.PI / 180, k = 1 / Math.tan(fov / 2), free = (h - foot) / h, asp = w / h;
+  const d = max(10.4 / 2 * k / free, 7.9 / 2 * k / asp) + 1.2, c = [.3, 1.72, 0];
+  const eye = [c[0] + d * sin(yaw) * cos(tilt), c[1] + d * sin(tilt), c[2] + d * cos(yaw) * cos(tilt)], n = d - 14 > 1 ? d - 14 : 1, f = d + 40;
+  const proj = [k / asp, 0, 0, 0, 0, k, 0, 0, 0, -foot / h, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0];
+  return { eye, vp: M.mul(proj, look(eye, c)) };
+}
+/*END*/
+
+const VS = `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec3 n; layout(location=2) in vec4 c;
+uniform mat4 vp, m; out vec3 W, N, O; out vec4 C;
+void main(){ vec4 w = m * vec4(p,1.); W = w.xyz; N = mat3(m) * n; O = p; C = c; gl_Position = vp * w; }`;
+const FS = `#version 300 es
+precision highp float; precision highp sampler2DShadow;
+in vec3 W, N, O; in vec4 C; out vec4 o;
+uniform mat4 sunM, skyM; uniform sampler2DShadow sunT, skyT; uniform sampler2D nameT; uniform vec3 eye, L;
+float h31(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float noise(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
+  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x), mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x), mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }
+float lit(sampler2DShadow t, mat4 m, vec3 p, float rad, float bias, float spin){
+  vec3 q = (m * vec4(p,1.)).xyz * .5 + .5; q.z -= bias; float s = 0.;
+  for (int i = 0; i < 16; i++){ float r = sqrt((float(i) + .5) / 16.) * rad, a = float(i) * 2.39996 + spin; s += texture(t, vec3(q.xy + r * vec2(cos(a), sin(a)), q.z)); }
+  return s / 16.; }
+vec3 room(vec3 r){                       // the studio seen in shiny surfaces: green walls, one big soft window
+  vec3 c = mix(vec3(.035,.075,.06), vec3(.16,.27,.23), smoothstep(-.5, .9, r.y));
+  float win = smoothstep(.62, .8, dot(r, normalize(vec3(.45,.6,.66)))) ; float strip = smoothstep(.9, .97, dot(r, normalize(vec3(-.85,.35,.4))));
+  return c + win * vec3(2.6,2.4,2.05) + strip * vec3(.8,1.,1.1); }
+void main(){
+  vec3 n = normalize(N), v = normalize(eye - W); int k = int(C.a + .5); vec3 a = C.rgb; float rough = .34, metal = 0., spec = .04;
+  if (k == 1 || k == 6) { vec3 b = k == 6 ? O.yxz : O, q = b * vec3(.9, 7., 7.); float g = noise(q + noise(q * .6) * 2.5), l = noise(b * vec3(2.5, 46., 46.)); a *= mix(.66, 1.12, g) * mix(.86, 1.06, l); rough = .5; }
+  if (k == 2) { metal = 1.; rough = .26; a *= .9 + .18 * noise(O * 5.); }
+  if (k == 3) { rough = .75; }
+  if (k == 5) { vec2 uv = vec2(O.x / 3. + .5, .5 - O.y / .4); float t = texture(nameT, uv).r; metal = 1. - t; rough = .3; a = mix(a, vec3(.035,.02,.01), t); }
+  float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715)))) * 6.2832;
+  float nl = max(dot(n, L), 0.), sun = nl > 0. ? lit(sunT, sunM, W + n * .025, .0055, .0012, spin) : 0.;
+  float open = mix(.3, 1., lit(skyT, skyM, W + n * .06, .075, .004, spin));
+  vec3 H = normalize(L + v); float nh = max(dot(n, H), 0.), nv = max(dot(n, v), .001), al = rough * rough, d = nh * nh * (al * al - 1.) + 1.;
+  float D = al * al / (3.1416 * d * d), G = 1. / mix(4. * nl * nv + .05, 1., .5); vec3 F0 = mix(vec3(spec), a, metal), Fr = F0 + (1. - F0) * pow(1. - max(dot(H, v), 0.), 5.);
+  vec3 amb = mix(vec3(.14,.16,.13), vec3(.5,.55,.55), n.y * .5 + .5) * open; amb += vec3(.12,.07,.04) * max(-n.y, 0.);
+  vec3 diff = a * (1. - metal * .68) * (amb + vec3(2.05,1.9,1.66) * nl * sun * .62);
+  vec3 r = reflect(-v, n); vec3 Fe = F0 + (max(vec3(1. - rough), F0) - F0) * pow(1. - nv, 5.);
+  vec3 c = diff + D * G * Fr * vec3(2.,1.85,1.6) * nl * sun + (room(r) + metal * vec3(.3,.27,.22)) * Fe * mix(open, 1., .4) * (metal > .5 ? 1. : .55);
+  if (k == 4) { vec3 bg = vec3(.0128,.0788,.0578); float dd = length(W.xz - vec2(.3,0.)); c = bg * mix(1., 1.75 * mix(.3, 1., open) * mix(.42, 1., lit(sunT, sunM, W + n * .02, .012, .0012, spin)), 1. - smoothstep(3.2, 10., dd)); o = vec4(pow(c, vec3(1./2.2)), 1.); return; }
+  c = c * (1. + c * .12) / (1. + c * .62) * 1.18; o = vec4(pow(c, vec3(1./2.2)), 1.);
+}`;
+
+(function start() {
+  const $ = id => document.getElementById(id), cv = $('view');
+  const gl = cv.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+  if (!gl) { $('fail').hidden = false; $('foot').hidden = true; cv.hidden = true; return; }
+  const program = (v, f) => {
+    const p = gl.createProgram();
+    for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(h)); gl.attachShader(p, h); }
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(p));
+    const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i).name; u[a] = gl.getUniformLocation(p, a); }
+    return { p, u };
+  };
+  const main = program(VS, FS), shade = program(`#version 300 es
+layout(location=0) in vec3 p; uniform mat4 vp, m; void main(){ gl_Position = vp * m * vec4(p,1.); }`, `#version 300 es
+precision mediump float; void main(){}`);
+  const parts = build(), buffers = new Map();
+  for (const q of Object.values(parts)) {
+    if (!buffers.has(q.pos)) {
+      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      [[q.pos, 3], [q.nrm, 3], [q.col, 4]].forEach(([d, n], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(d), gl.STATIC_DRAW); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 0, 0); });
+      buffers.set(q.pos, { vao, n: q.pos.length / 3 });
+    }
+    q.b = buffers.get(q.pos);
+  }
+  const list = Object.entries(parts);
+  const shadow = size => {
+    const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    return { t, f, size };
+  };
+  const sun = shadow(2048), sky = shadow(1024), sunM = lightView(LIGHT), skyM = lightView([0, 1, 0], [0, 0, -1]);
+  // the name engraved on the brass plate
+  const plate2d = document.createElement('canvas'); plate2d.width = 1536; plate2d.height = 205;
+  const g = plate2d.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1536, 205); g.fillStyle = g.strokeStyle = '#fff'; g.lineWidth = 5; g.strokeRect(14, 14, 1508, 177);
+  for (const x of [52, 1484]) { g.beginPath(); g.arc(x, 102, 13, 0, TAU); g.fill(); }
+  g.font = '700 124px "Songti SC", "STZhongsong", "Noto Serif CJK SC", "SimSun", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; [...'鹈鹕骑自行车'].forEach((c, i) => g.fillText(c, 768 + (i - 2.5) * 196, 106));
+  const nameT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, nameT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, plate2d); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+
+  let slow = 0, sharp = 2, turn = .9, spin = 0, auto = !matchMedia('(prefers-reduced-motion: reduce)').matches, rate = 1, yaw = .5, tilt = .15, yawV = 0, cam = null, hold = null, last = 0, W = 0, H = 0, dpr = 1;
+  const label = () => { $('auto').textContent = auto ? '停下' : '转起来'; }; label();
+  function fit() { W = innerWidth; H = innerHeight; dpr = min(devicePixelRatio || 1, sharp); cv.width = W * dpr; cv.height = H * dpr; }
+  addEventListener('resize', fit); fit();
+  const draw = (pr, vp, skip) => { gl.useProgram(pr.p); gl.uniformMatrix4fv(pr.u.vp, false, vp); for (const [n, q] of list) { if (skip && (n === 'table' || n === 'plaque')) continue; gl.uniformMatrix4fv(pr.u.m, false, q.m); gl.bindVertexArray(q.b.vao); gl.drawArrays(gl.TRIANGLES, 0, q.b.n); } };
+  gl.enable(gl.DEPTH_TEST); gl.clearColor(...[29, 79, 68].map(v => v / 255), 1);
+  function frame(now) {
+    const gap = now - last, dt = min(.05, gap / 1000 || 0); last = now;
+    slow = gap > 400 ? slow : lerp(slow, gap, .05); if (slow > 30 && dpr > 1 && now > 2500) { sharp = max(1, dpr - .35); slow = 0; fit(); }   // a slow device gets fewer pixels, not fewer frames
+    if (hold?.kind !== 'crank') { spin += ((auto ? rate * 1.5 : 0) - spin) * min(1, dt * 1.6); turn += spin * dt; }
+    if (!hold) { yaw += yawV * dt; yawV *= Math.exp(-dt * 3); }
+    pose(parts, turn); cam = camera(W, H, $('foot').offsetHeight + 24, yaw, tilt);
+    for (const [s, m] of [[sun, sunM], [sky, skyM]]) { gl.bindFramebuffer(gl.FRAMEBUFFER, s.f); gl.viewport(0, 0, s.size, s.size); gl.clear(gl.DEPTH_BUFFER_BIT); draw(shade, m, true); }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(main.p); [sun.t, sky.t, nameT].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(main.u[['sunT', 'skyT', 'nameT'][i]], i); });
+    gl.uniformMatrix4fv(main.u.sunM, false, sunM); gl.uniformMatrix4fv(main.u.skyM, false, skyM); gl.uniform3fv(main.u.eye, cam.eye); gl.uniform3fv(main.u.L, LIGHT);
+    draw(main, cam.vp, false); requestAnimationFrame(frame);
+  }
+
+  /* hands: grab the handle to turn it, grab anything else to walk round the toy */
+  const screen = p => { const m = cam.vp, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15], q = M.pt(m, p); return [(q[0] / w * .5 + .5) * W, (.5 - q[1] / w * .5) * H]; };
+  const handZ = GZ + 1.2, knob = () => screen([K[0] + cos(-turn) * ARM, K[1] + sin(-turn) * ARM, handZ]);
+  function handAngle(e) {                    // where the pointer is on the handle's circle
+    const o = screen([K[0], K[1], handZ]), x = screen([K[0] + 1, K[1], handZ]), y = screen([K[0], K[1] + 1, handZ]);
+    const a = x[0] - o[0], b = y[0] - o[0], c = x[1] - o[1], d = y[1] - o[1], D = a * d - b * c, px = e.clientX - o[0], py = e.clientY - o[1];
+    return atan2((a * py - c * px) / D, (d * px - b * py) / D);
+  }
+  const nearHandle = e => { if (!cam || cos(yaw) < .2) return false; const k = knob(); return hypot(e.clientX - k[0], e.clientY - k[1]) < (e.pointerType === 'mouse' ? 34 : 48); };
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId); yawV = 0;
+    hold = nearHandle(e) ? { kind: 'crank', a: handAngle(e), t: e.timeStamp } : { kind: 'view', x: e.clientX, y: e.clientY, t: e.timeStamp }; spin = hold.kind === 'crank' ? 0 : spin; cv.className = 'turning';
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!hold) { cv.className = nearHandle(e) ? 'crank' : ''; return; }
+    const dt = max(.004, (e.timeStamp - hold.t) / 1000); hold.t = e.timeStamp;
+    if (hold.kind === 'crank') { const a = handAngle(e); let d = hold.a - a; d -= Math.round(d / TAU) * TAU; hold.a = a; turn += d; spin = lerp(spin, clamp(d / dt, -14, 14), .35); }
+    else { const dx = (e.clientX - hold.x) * .0075; yaw -= dx; yawV = lerp(yawV, -dx / dt, .4); tilt = clamp(tilt + (e.clientY - hold.y) * .005, -.12, 1.1); hold.x = e.clientX; hold.y = e.clientY; }
+  });
+  const drop = e => { if (hold && e.timeStamp - hold.t > 90) yawV = 0; yawV = clamp(yawV, -5, 5); hold = null; cv.className = ''; };
+  cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
+  cv.addEventListener('keydown', e => { const k = { ArrowLeft: [-.12, 0], ArrowRight: [.12, 0], ArrowUp: [0, .06], ArrowDown: [0, -.06] }[e.key]; if (k) { e.preventDefault(); yaw += k[0]; tilt = clamp(tilt + k[1], -.12, 1.1); } });
+  $('auto').addEventListener('click', () => { auto = !auto; label(); });
+  $('rate').addEventListener('input', e => { rate = +e.target.value; auto = true; label(); });
   requestAnimationFrame(frame);
 })();
 </script>
