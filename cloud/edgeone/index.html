@@ -388,6 +388,10 @@ void main(){
   if (k == 3) { rough = .75; }
   if (k == 5) { vec2 uv = vec2(O.x / 3. + .5, .5 - O.y / .4); float t = texture(nameT, uv).r; metal = 1. - t; rough = .3; a = mix(a, vec3(.035,.02,.01), t); }
   float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715)))) * 6.2832;
+  if (k == 4) {                          // the table: one pool of light, fading into the page colour
+    float dd = length(W.xz - vec2(.3, 0.)), pool = 1. - smoothstep(3.2, 10., dd), g = 1.;
+    if (pool > 0.) g = mix(1., 1.75 * mix(.3, 1., lit(skyT, skyM, W + n * .06, .075, .004, spin)) * mix(.42, 1., lit(sunT, sunM, W + n * .02, .012, .0012, spin)), pool);
+    o = vec4(pow(vec3(.00837,.07593,.05459) * g, vec3(1./2.2)) + (spin / 6.2832 - .5) / 255. * step(.001, pool), 1.); return; }
   float nl = max(dot(n, L), 0.), sun = nl > 0. ? lit(sunT, sunM, W + n * .025, .0055, .0012, spin) : 0.;
   float open = mix(.3, 1., lit(skyT, skyM, W + n * .06, .075, .004, spin));
   vec3 H = normalize(L + v); float nh = max(dot(n, H), 0.), nv = max(dot(n, v), .001), al = rough * rough, d = nh * nh * (al * al - 1.) + 1.;
@@ -396,7 +400,6 @@ void main(){
   vec3 diff = a * (1. - metal * .68) * (amb + vec3(2.05,1.9,1.66) * nl * sun * .62);
   vec3 r = reflect(-v, n); vec3 Fe = F0 + (max(vec3(1. - rough), F0) - F0) * pow(1. - nv, 5.);
   vec3 c = diff + D * G * Fr * vec3(2.,1.85,1.6) * nl * sun + (room(r) + metal * vec3(.3,.27,.22)) * Fe * mix(open, 1., .4) * (metal > .5 ? 1. : .55);
-  if (k == 4) { vec3 bg = vec3(.0128,.0788,.0578); float dd = length(W.xz - vec2(.3,0.)); c = bg * mix(1., 1.75 * mix(.3, 1., open) * mix(.42, 1., lit(sunT, sunM, W + n * .02, .012, .0012, spin)), 1. - smoothstep(3.2, 10., dd)); o = vec4(pow(c, vec3(1./2.2)), 1.); return; }
   c = c * (1. + c * .12) / (1. + c * .62) * 1.18; o = vec4(pow(c, vec3(1./2.2)), 1.);
 }`;
 
@@ -423,7 +426,7 @@ precision mediump float; void main(){}`);
     }
     q.b = buffers.get(q.pos);
   }
-  const list = Object.entries(parts);
+  const list = Object.entries(parts).sort(([a], [b]) => (a === 'table') - (b === 'table'));   // the table last, so hidden table is never shaded
   const shadow = size => {
     const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, size, size, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
@@ -438,6 +441,7 @@ precision mediump float; void main(){}`);
   for (const x of [52, 1484]) { g.beginPath(); g.arc(x, 102, 13, 0, TAU); g.fill(); }
   g.font = '700 124px "Songti SC", "STZhongsong", "Noto Serif CJK SC", "SimSun", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; [...'鹈鹕骑自行车'].forEach((c, i) => g.fillText(c, 768 + (i - 2.5) * 196, 106));
   const nameT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, nameT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, plate2d); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  const fine = gl.getExtension('EXT_texture_filter_anisotropic'); if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 8);
 
   let slow = 0, sharp = 2, turn = .9, spin = 0, auto = !matchMedia('(prefers-reduced-motion: reduce)').matches, rate = 1, yaw = .5, tilt = .15, yawV = 0, cam = null, hold = null, last = 0, W = 0, H = 0, dpr = 1;
   const label = () => { $('auto').textContent = auto ? '停下' : '转起来'; }; label();
@@ -447,7 +451,7 @@ precision mediump float; void main(){}`);
   gl.enable(gl.DEPTH_TEST); gl.clearColor(...[29, 79, 68].map(v => v / 255), 1);
   function frame(now) {
     const gap = now - last, dt = min(.05, gap / 1000 || 0); last = now;
-    slow = gap > 400 ? slow : lerp(slow, gap, .05); if (slow > 30 && dpr > 1 && now > 2500) { sharp = max(1, dpr - .35); slow = 0; fit(); }   // a slow device gets fewer pixels, not fewer frames
+    slow = gap > 120 ? slow : lerp(slow, gap, .05); if (slow > 26 && dpr > 1 && now > 2500) { sharp = max(1, dpr - .35); slow = 0; fit(); }   // a slow device gets fewer pixels, not fewer frames
     if (hold?.kind !== 'crank') { spin += ((auto ? rate * 1.5 : 0) - spin) * min(1, dt * 1.6); turn += spin * dt; }
     if (!hold) { yaw += yawV * dt; yawV *= Math.exp(-dt * 3); }
     pose(parts, turn); cam = camera(W, H, $('foot').offsetHeight + 24, yaw, tilt);
