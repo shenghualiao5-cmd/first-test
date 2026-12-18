@@ -1,6 +1,6 @@
 // Passes /api/* on to the NAS at home, for networks that cannot reach the tunnel address directly.
 // The publisher fills in the current address. No secrets here: the NAS itself checks every request.
-const NAS = '';
+const NAS = 'https://logan-modern-know-according.trycloudflare.com';
 const no = (m) => new Response(JSON.stringify({ error: m }), { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 export default async function onRequest({ request }) {
   if (!NAS) return no('家里的电脑还没有连上');
