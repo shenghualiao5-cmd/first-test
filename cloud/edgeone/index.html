@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; worker-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://nans.site https://radar.peiqi1.top; img-src 'self' data: https://nans.site https://radar.peiqi1.top; media-src 'self' blob: https://nans.site https://radar.peiqi1.top; frame-src 'self' https://nans.site https://radar.peiqi1.top; base-uri 'none'; form-action 'none'">
-<meta name="enas-build" content="speed-1">
+<meta name="enas-build" content="speed-2">
 <title>我的网盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232459e6'/%3E%3Cpath d='M7 12a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z' fill='%23fff'/%3E%3C/svg%3E">
 <style>
@@ -350,12 +350,29 @@ const isCat = (v) => ['recent', 'image', 'video', 'audio', 'doc', 'zip'].include
 // Keep the password, session and signed URL out of the service worker.
 const direct = (() => {
   const sw = navigator.serviceWorker, pending = new Map(), paths = new Map();
-  let pc, data, generation = 0, due = 0, seq = 0, wait;
+  const queue = [], listeners = new Set();
+  let pc, data, generation = 0, due = 0, seq = 0, wait, latest = 0, announced = false;
   const ready = () => !visitor && !!token && data?.readyState === 'open' &&
     sw?.controller?.scriptURL === location.origin + '/nas-lan.js';
+  function bind(key) {
+    try { sw.controller.postMessage({enas:'bind',key}); } catch {}
+  }
+  function changed() {
+    if (!ready()) return;
+    clearTimeout(wait);
+    for (const done of listeners) done(true);
+    if (!announced && !document.hidden && typeof say === 'function') say('家庭直连已就绪');
+    announced = true;
+  }
+  sw?.addEventListener('controllerchange', () => {
+    if (ready()) for (const key of paths.keys()) bind(key);
+    changed();
+  });
   function stop() {
     generation++; clearTimeout(wait);
-    const old = pc; pc = data = null; old?.close();
+    const old = pc; pc = data = null; latest = 0; announced = false; old?.close();
+    for (const done of listeners) done(false);
+    for (const job of queue.splice(0)) job.end();
     for (const p of pending.values()) p.end();
     paths.clear();
   }
@@ -372,26 +389,48 @@ const direct = (() => {
     const id = new DataView(raw).getUint32(0), p = pending.get(id);
     if (!p) return;
     if (!p.chunk || p.at + raw.byteLength-4 > p.chunk.bytes.byteLength) return p.end();
+    if (!p.cancelled && paths.has(p.key)) latest = Date.now();
     new Uint8Array(p.chunk.bytes,p.at).set(new Uint8Array(raw,4)); p.at += raw.byteLength-4;
     if (p.at === p.chunk.bytes.byteLength) p.end(p.chunk);
   }
-  sw?.addEventListener('message', e => {
-    if (e.source !== sw.controller || e.data?.enas !== 'read' || !e.ports?.length) return;
-    const {key,from,length} = e.data, url = paths.get(key), port = e.ports[0];
-    if (!url || !ready() || pending.size >= 4) return port.postMessage(null);
-    const id = ++seq, timer = setTimeout(end,4200);
-    function end(result) {
-      clearTimeout(timer); pending.delete(id);
-      port.postMessage(result || null, result ? [result.bytes] : []); port.close();
+  // The server has four slots and cannot cancel a block in flight. Reserve
+  // one for signing. Discard cancelled bytes but drain their slots in order.
+  function pump() {
+    while (ready() && pending.size < 3 && queue.length) {
+      const job = queue.shift(), {id,key,from,max:length} = job, url = paths.get(key);
+      if (job.cancelled || !url) { job.end(); continue; }
+      pending.set(id,job);
+      try { data.send(JSON.stringify({id,url,from,length})); } catch { job.end(); }
     }
-    pending.set(id,{at:0,end,max:length});
-    try { data.send(JSON.stringify({id,url,from,length})); } catch { end(); }
+  }
+  sw?.addEventListener('message', e => {
+    if (!e.source || e.source !== sw.controller) return;
+    if (e.data?.enas === 'rebind') { if (ready()) for (const k of paths.keys()) bind(k); return; }
+    if (e.data?.enas !== 'read' || !e.ports?.length) return;
+    const {key,from,length} = e.data, port = e.ports[0];
+    if (!paths.has(key) || !ready() || queue.length >= 12) { port.postMessage(null); port.close(); return; }
+    const id = ++seq, job = { id,key,from,max:length,at:0,end,cancelled:false };
+    const timer = setTimeout(end,6500);
+    function end(result) {
+      clearTimeout(timer);
+      const i = queue.indexOf(job); if (i >= 0) queue.splice(i,1);
+      pending.delete(id);
+      try { if (!job.cancelled) port.postMessage(result || null, result ? [result.bytes] : []); } catch {}
+      port.close();
+      queueMicrotask(pump);
+    }
+    port.onmessage = msg => {
+      if (msg.data?.enas !== 'cancel') return;
+      job.cancelled = true; port.close();
+      if (!pending.has(id)) end();
+    };
+    queue.push(job); pump();
   });
   async function connectHome() {
     if (!sw || !window.RTCPeerConnection || visitor || !token || pc || Date.now()<due ||
         navigator.connection?.type === 'cellular' || document.hidden) return;
     const gen = ++generation;
-    due = Date.now()+30000;
+    due = Date.now()+10000;
     try {
       const session = token, b = BASE ?? '';
       const peer = pc = new RTCPeerConnection({iceServers:[]});
@@ -400,7 +439,11 @@ const direct = (() => {
       const failed = () => { if (gen === generation) stop(); };
       dc.onclose = dc.onerror = failed;
       dc.onmessage = e => { if (gen === generation) try { receive(e); } catch { failed(); } };
-      dc.onopen = () => { if (gen === generation) clearTimeout(wait); };
+      dc.onopen = () => { if (gen === generation) changed(); };
+      // Register in parallel with the authenticated offer, not after ICE.
+      sw.register('/nas-lan.js',{scope:'/',updateViaCache:'none'})
+        .then(() => { if (gen === generation) changed(); })
+        .catch(() => { if (gen === generation && !sw.controller) stop(); });
       const offer = await peer.createOffer();
       await peer.setLocalDescription(offer);
       if (gen !== generation || session!==token) return;
@@ -410,15 +453,25 @@ const direct = (() => {
       const {sdp} = await res.json();
       if (gen !== generation || session!==token) return;
       await peer.setRemoteDescription({type:'answer',sdp});
-      if (gen === generation) await sw.register('/nas-lan.js',{scope:'/',updateViaCache:'none'});
+      if (gen === generation) changed();
     } catch { if(gen===generation) stop(); }
   }
   window.nasLocalReady = () => { if (!ready()) connectHome(); return ready(); };
+  window.nasLastByte = () => latest;
+  window.nasWaitLocal = ms => {
+    if (window.nasLocalReady()) return Promise.resolve(true);
+    if (!pc || !(ms > 0)) return Promise.resolve(false);
+    return new Promise(resolve => {
+      const timeout = setTimeout(() => finish(ready()),ms);
+      function finish(value) { clearTimeout(timeout); listeners.delete(finish); resolve(value); }
+      listeners.add(finish);
+    });
+  };
   window.nasDirectLink = path => new Promise(resolve => {
     if (!ready() || pending.size >= 4) return resolve(null);
     const id = ++seq, timer = setTimeout(end,750);
     function end(link) {
-      clearTimeout(timer); pending.delete(id);
+      clearTimeout(timer); pending.delete(id); queueMicrotask(pump);
       resolve(typeof link === 'string' && link.startsWith('/api/f?') ? link : null);
     }
     pending.set(id,{sign:true,end});
@@ -429,7 +482,9 @@ const direct = (() => {
     const u = new URL(url,location.origin);
     if (u.pathname !== '/api/f') return url;
     const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,'0')).join('');
-    paths.clear(); paths.set(key,u.pathname+u.search);
+    latest = 0; paths.clear(); paths.set(key,u.pathname+u.search);
+    for (const job of queue.splice(0)) job.end();
+    bind(key);
     return '/__enas/'+key;
   };
   window.addEventListener('pagehide',stop);
@@ -651,7 +706,8 @@ function hlsLibrary() {
 async function videoSign(path, signal) {
   const preferred = BASE ?? '', session = token;
   if (!visitor && window.nasDirectLink && window.nasLocalReady?.()) {
-    const url = await window.nasDirectLink(path);
+    let url;
+    try { url = await window.nasDirectLink(path, signal); } catch {} // continue with the authenticated HTTPS route
     if (signal.aborted || session !== token) return;
     if (url) { urls.set(path,[url,Date.now()+8*3600e3]); return; }
   }
@@ -675,6 +731,22 @@ async function videoSign(path, signal) {
   }
   throw new Error('没有取到播放地址，请检查网络后重试');
 }
+// A connected peer is not enough. Verify that the service worker serving this exact
+// video can return a valid byte range before handing the URL to the native player.
+async function localRange(source, signal) {
+  if (signal.aborted || !/^\/__enas\/[a-f0-9]{32}$/.test(source)) return false;
+  const probe = new AbortController(), cancel = () => probe.abort(), timer = setTimeout(cancel, 2200);
+  signal.addEventListener('abort', cancel, { once: true });
+  try {
+    const response = await fetch(source, { mode: 'same-origin', cache: 'no-store', redirect: 'error',
+      headers: { Range: 'bytes=0-1' }, signal: probe.signal });
+    if (response.status !== 206) return false;
+    const m = /^bytes 0-([01])\/(\d+)$/i.exec(response.headers.get('Content-Range') || '');
+    return !!m && +m[2] >= 1 && +m[1] === Math.min(1, +m[2] - 1) &&
+      (await response.arrayBuffer()).byteLength === +m[1] + 1;
+  } catch { return false; }
+  finally { clearTimeout(timer); signal.removeEventListener('abort', cancel); cancel(); }
+}
 function reel(f) {
   probing?.abort();
   const list = others(f), org = list.findIndex((x) => x.p === f.p), r = { at: org, muted: store.get('nas-mute') === '1', forced: false, halt: false, fast: false, skim: null }, alive = () => R === r;
@@ -684,7 +756,7 @@ function reel(f) {
   const wrap = h('div.wrap', {}, deck, h('div.hud', {}, h('div.big', {}, ic('play')), pill, h('div.side', {}, quality, bMute, sq('full', '全屏', whole)), time, seek));
   // Five slides are reused for the whole list, so memory stays small however far the user swipes.
   const slides = Array.from({ length: 5 }, () => {
-    const v = h('video', { playsinline: true, loop: true, preload: 'none' }), s = { i: null, f: null, v, back: 0, bad: false, via: null, turned: false, name: h('b'), sub: h('small'), info: h('div.info') };
+    const v = h('video', { playsinline: true, loop: true, preload: 'none' }), s = { i: null, f: null, v, back: 0, bad: false, via: null, tried: new Set(), name: h('b'), sub: h('small'), info: h('div.info') };
     s.el = h('section.slide', { hidden: true }, v, h('i.spin'), h('div.cap', {}, s.name, s.sub), s.info); track.append(s.el);
     v.load(); // runs inside the user's tap: an iPhone then lets this player start with sound later
     const current = () => alive() && s === cur() && s.task && !s.bad;
@@ -708,8 +780,14 @@ function reel(f) {
       if (!current() || v.readyState < 1) return;
       if (s.back && Number.isFinite(v.duration)) { v.currentTime = Math.max(0, Math.min(s.back, v.duration - .15)); s.back = 0; }
     });
-    v.addEventListener('loadeddata', () => {
-      if (current() && v.readyState >= 2 && !v.videoWidth) recover(s, true);
+    // Some mobile decoders report zero dimensions until the first frame is painted.
+    v.addEventListener('playing', () => {
+      if (!current() || v.videoWidth || v.paused) return;
+      const task = s.task;
+      clearTimeout(s.dimensions);
+      s.dimensions = setTimeout(() => {
+        if (current() && s.task === task && !v.paused && v.readyState >= 2 && !v.videoWidth) recover(s, true);
+      }, 1600);
     });
     v.addEventListener('error', () => {
       if (current() && v.error && v.error.code !== 1) recover(s, v.error.code === 3 || v.error.code === 4);
@@ -724,13 +802,13 @@ function reel(f) {
   const shown = () => -new DOMMatrix(getComputedStyle(track).transform).m42;
   function lay() {
     const want = [0, 1, -1, 2, -2].map((d) => r.at + d).filter((i) => list[i]), free = slides.filter((s) => !want.includes(s.i));
-    for (const i of want) if (!slides.some((s) => s.i === i)) { const s = free.shift(); unload(s); Object.assign(s, { i, f: list[i], tries: 0, back: 0, bad: false, via: null, turned: false }); s.el.className = 'slide'; s.el.hidden = false; s.el.style.top = (i - org) * 100 + '%'; s.name.textContent = s.f.n; s.sub.textContent = `${size(s.f.s)} · ${when(s.f.m)}`; }
+    for (const i of want) if (!slides.some((s) => s.i === i)) { const s = free.shift(); unload(s); Object.assign(s, { i, f: list[i], back: 0, bad: false, via: null }); s.el.className = 'slide'; s.el.hidden = false; s.el.style.top = (i - org) * 100 + '%'; s.name.textContent = s.f.n; s.sub.textContent = `${size(s.f.s)} · ${when(s.f.m)}`; }
   }
 
   // A single video owns the connection. Detach the previous source, including its HLS requests, on swipe.
   function clearWatch(s) { clearTimeout(s.timer); s.timer = null; }
   function unload(s) {
-    clearWatch(s); s.started = false;
+    clearWatch(s); clearTimeout(s.dimensions); s.started = false;
     s.task?.abort(); s.task = null;
     s.hls?.destroy(); s.hls = null;
     s.v.pause();
@@ -738,11 +816,19 @@ function reel(f) {
   }
   function watch(s) {
     if (s.timer || r.halt) return;
-    const task = s.task;
-    s.timer = setTimeout(() => {
+    const task = s.task, start = Date.now();
+    const limit = s.local ? 4800 : s.lite ? 14000 : 7500;
+    const check = () => {
       s.timer = null;
-      if (alive() && s === cur() && s.task === task && !r.halt && !s.bad && (s.v.readyState < 3 || s.v.paused)) recover(s);
-    }, s.local ? 3500 : s.lite ? 14000 : 7500);
+      if (!alive() || s !== cur() || s.task !== task || r.halt || s.bad || (s.v.readyState >= 3 && !s.v.paused && !s.v.seeking)) return;
+      if (s.local) {
+        const last = window.nasLastByte?.() || 0;
+        const remaining = Math.min(last + limit, start + 13000) - Date.now();
+        if (last > start && remaining > 0) { s.timer = setTimeout(check, remaining); return; }
+      }
+      recover(s, false, true, 'timeout');
+    };
+    s.timer = setTimeout(check, limit);
   }
   function indicate(s) {
     const label = s.lite ? '省流' : '原画';
@@ -750,56 +836,84 @@ function reel(f) {
     const way = s.local ? '家庭直连' : full(s.via ?? BASE) === RELAY ? '腾讯中转' : full(s.via ?? BASE) === SITE ? '固定线路' : '本地';
     s.sub.textContent = label + ' · ' + way + ' · 原文件 ' + size(s.f.s);
   }
-  function restart(s, opts) {
+  function restart(s, opts, fresh = false) {
     const back = s.v.currentTime || s.back || 0;
     unload(s);
+    if (fresh) { s.tried.clear(); s.noLite = false; }
     Object.assign(s, { back, bad: false }, opts); s.el.classList.remove('bad'); s.info.replaceChildren();
     begin(s); ui();
   }
   function changeQuality() {
     if (visitor) return;
-    const s = cur(); r.prefer = !s.lite;
-    restart(s, { lite: r.prefer, skipLocal: false, via: null, turned: false });
+    const s = cur();
+    if (s.lite && !s.rawOK) return say('这个格式需要省流播放');
+    r.prefer = !(s.lite ?? r.prefer ?? false);
+    restart(s, { lite: r.prefer, skipLocal: false, via: null, manual: true }, true);
   }
-  function recover(s, decode = false, retryNetwork = true) {
+  const routeKey = (lite, via) => (lite ? 'lite:' : 'raw:') + full(via);
+  function recover(s, decode = false, retryNetwork = true, reason = '') {
     if (!alive() || s !== cur() || !s.task || s.bad) return;
-    if (s.local) {
-      say('家庭直连暂不可用，已切换到外网');
-      return restart(s, { skipLocal: true, lite: !visitor && r.prefer !== false, via: null });
+    // One attempt per route and rendition, even if BASE changes during playback.
+    const choose = lite => [BASE ?? '', ...WAYS].find(b => !s.tried.has(routeKey(lite, b)));
+    const retry = (lite, via, message) => {
+      say(message);
+      restart(s, { lite, via, skipLocal: true, manual: false });
+    };
+    const alt = other(s.via);
+    if (!s.local && !decode && retryNetwork && alt != null && !s.tried.has(routeKey(s.lite, alt))) {
+      return retry(s.lite, alt, s.lite ? '省流线路较慢，正在换线' : '正在换线路，保留播放进度');
     }
-    if (s.lite) {
-      const alt = other(s.via);
-      if (!decode && retryNetwork && !s.turned && alt != null) {
-        say('省流线路较慢，正在换线');
-        return restart(s,{lite:true,via:alt,turned:true,skipLocal:true});
-      }
-      say('省流暂不可用，正在尝试原画');
-      return restart(s, { lite: false, via: null, turned:false });
+    if (s.lite && !retryNetwork) s.noLite = true;
+    if (!visitor && !s.lite && !s.noLite && choose(true) != null) {
+      const why = decode ? '手机无法播放原画' : reason === 'probe' ? '直连未能读取文件开头' :
+        s.local ? (reason === 'timeout' ? '家庭直连读取超时' : '直连视频读取中断') : '原画加载较慢';
+      return retry(true, choose(true), why + '，正切换到省流');
     }
-    const next = other(s.via);
-    if (!s.turned && next != null) {
-      say('正在换线路，保留播放进度');
-      return restart(s, { via: next, turned: true, skipLocal: true });
+    if (s.lite && choose(false) != null && s.rawOK) {
+      return retry(false, choose(false), '省流暂不可用，正在尝试原画');
     }
     dead(s, decode ? '无法解码或读取视频，' + (visitor ? '请下载查看。' : '请尝试切换画质或下载查看。') : '视频加载失败，请检查网络后重试。');
   }
   async function begin(s) {
     const task = s.task = new AbortController(), v = s.v, path = s.f.p;
     const current = () => alive() && s === cur() && task === s.task;
-    const local = !visitor && !s.skipLocal && window.nasLocalReady?.() === true;
-    s.lite ??= !visitor && (r.prefer ?? (!local || /\.(avi|wmv|flv|ts|rmvb|mpg)$/i.test(path)));
+    const type = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska' }[s.f.n.split('.').pop().toLowerCase()];
+    s.rawOK = !!type;
+    const auto = s.lite == null && r.prefer == null;
+    const canLocal = !visitor && !s.skipLocal && s.lite !== true && r.prefer !== true && s.rawOK &&
+      (!auto || type === 'video/mp4' || !!v.canPlayType(type));
+    if (canLocal) window.nasLocalReady?.(); // start connection in parallel with signing
     s.local = false;
-    busy(s); indicate(s);
+    busy(s); quality.textContent = (s.lite ?? r.prefer) ? '省流' : '原画'; s.sub.textContent = '正在准备播放…';
     if (!linkOf(path, '')) {
       try { await videoSign(path, task.signal); }
       catch (e) { if (current()) dead(s, e.message); return; }
       if (!current()) return;
     }
+    let local = canLocal && window.nasLocalReady?.() === true;
+    if (!local && canLocal && window.nasWaitLocal && (s.manual || !r.waited)) {
+      r.waited = true;
+      try { local = await window.nasWaitLocal(s.manual ? 950 : 550); } catch { local = false; }
+      if (!current()) return;
+    }
+    s.lite ??= !visitor && (r.prefer ?? (!local || !s.rawOK));
+    if (!visitor && !s.rawOK && !s.lite) { say('这个格式需要省流播放'); s.lite = true; }
     s.via ??= BASE ?? '';
     const url = linkOf(path, s.via);
     if (!url) return dead(s, '播放地址已失效，请重试。');
-    v.preload = 'auto'; watch(s);
+    v.preload = 'auto';
     try {
+      if (local && !s.lite) {
+        const source = window.nasVideoURL?.(url) ?? url;
+        s.sub.textContent = '正在确认家庭直连…';
+        const verified = source !== url && await localRange(source, task.signal);
+        if (!current()) return;
+        s.local = true;
+        if (!verified) return recover(s, false, true, 'probe');
+        v.src = source + (s.back ? '#t=' + s.back : '');
+      }
+      if (!s.local) s.tried.add(routeKey(s.lite, s.via));
+      watch(s);
       if (s.lite) {
         const playlist = url + '&m=lite';
         if (v.canPlayType('application/vnd.apple.mpegurl')) v.src = playlist;
@@ -812,12 +926,7 @@ function reel(f) {
           hls.attachMedia(v);
           if (current()) hls.loadSource(playlist);
         }
-      } else {
-        const source = local ? (window.nasVideoURL?.(url) ?? url) : url;
-        s.local = source !== url;
-        if (s.local) { clearWatch(s); watch(s); }
-        v.src = source + '#t=' + (s.back || 0.001);
-      }
+      } else if (!s.local) v.src = url + (s.back ? '#t=' + s.back : '');
       if (!current()) return;
       indicate(s);
       if (!r.halt) play(s);
@@ -841,7 +950,7 @@ function reel(f) {
     s.bad = true; s.el.classList.add('bad'); s.el.classList.remove('busy');
     s.info.replaceChildren(fi(s.f), h('span', {}, m), h('div.acts', {}, btn('retry', '重试', () => {
       r.halt = false; urls.delete(s.f.p);
-      restart(s, { lite: null, via: null, turned: false, skipLocal: false });
+      restart(s, { lite: null, via: null, manual: true, skipLocal: false }, true);
     }), btn('down', '下载', () => download([s.f])))); ui();
   }
 
@@ -849,7 +958,7 @@ function reel(f) {
   function go(n, ms = 300) {
     if (!list[r.at + n]) { move(rest(), 220); say(n < 0 ? '已经是第一个视频' : '已经是最后一个视频'); return; }
     unload(cur()); r.at += n; r.halt = r.fast = false; r.skim = null; V.f = list[r.at]; lay();
-    restart(cur(), { lite: null, via: null, back: 0, turned: false, skipLocal: false });
+    restart(cur(), { lite: null, via: null, back: 0, manual: false, skipLocal: false }, true);
     move(rest(), ms); extend();
   }
   function toggle() { const s = cur(); if (s.bad) return; r.halt = !r.halt; if (r.halt) { clearWatch(s); s.v.pause(); } else play(s); busy(s); ui(); }
