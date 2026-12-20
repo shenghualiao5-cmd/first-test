@@ -6,7 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' https://nans.site https://radar.peiqi1.top; img-src 'self' data: https://nans.site https://radar.peiqi1.top; media-src 'self' https://nans.site https://radar.peiqi1.top; frame-src 'self' https://nans.site https://radar.peiqi1.top; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'self'; worker-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://nans.site https://radar.peiqi1.top; img-src 'self' data: https://nans.site https://radar.peiqi1.top; media-src 'self' blob: https://nans.site https://radar.peiqi1.top; frame-src 'self' https://nans.site https://radar.peiqi1.top; base-uri 'none'; form-action 'none'">
+<meta name="enas-build" content="speed-1">
 <title>我的网盘</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232459e6'/%3E%3Cpath d='M7 12a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z' fill='%23fff'/%3E%3C/svg%3E">
 <style>
@@ -157,6 +158,7 @@ dialog.box p{margin:0 0 14px;white-space:pre-line;word-break:break-word}
 .hud .side{position:absolute;right:12px;bottom:calc(68px + env(safe-area-inset-bottom));display:grid;gap:12px}
 #view .hud .sq{width:46px;height:46px;border-radius:50%;background:rgba(20,24,32,.5)}
 .hud .sq svg{width:22px;height:22px}
+.hud .quality{font-size:13px;font-weight:600;white-space:nowrap;color:white}
 .seek{position:absolute;left:16px;right:16px;bottom:calc(4px + env(safe-area-inset-bottom));height:36px;touch-action:none;cursor:pointer}
 .rail{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden;transition:transform .15s}
 .rail i{display:block;height:100%;background:#fff;transform-origin:0 0;transform:scaleX(0)}
@@ -266,7 +268,7 @@ const COLOR = { image: '#1b9a78', video: '#7a52d6', audio: '#d0487e', pdf: '#d03
 const ext = (n) => { const i = n.lastIndexOf('.'); return i > 0 ? n.slice(i + 1).toLowerCase() : ''; };
 const kind = (f) => f.d ? 'dir' : KIND[ext(f.n)] || 'other';
 const canPlay = { image: 'jpg jpeg png gif webp bmp avif svg ico', video: 'mp4 webm m4v mov mkv', audio: 'mp3 flac wav m4a aac ogg opus' };
-const shows = (f) => { const k = kind(f); return canPlay[k] ? canPlay[k].split(' ').includes(ext(f.n)) : k === 'pdf' || k === 'text'; };
+const shows = (f) => { const k = kind(f); if(k==='video' && !visitor) return true; return canPlay[k] ? canPlay[k].split(' ').includes(ext(f.n)) : k === 'pdf' || k === 'text'; };
 function fi(f) {
   if (f.d) return svg('svg', { class: 'fi', viewBox: '0 0 32 32', 'aria-hidden': 'true' }, svg('path', { d: 'M3 9a3 3 0 0 1 3-3h6l3 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z', fill: '#e9a820' }), svg('path', { d: 'M3 13h26v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z', fill: '#ffc94d' }));
   const t = svg('text', { x: 16, y: 23, 'text-anchor': 'middle', 'font-size': ext(f.n).length > 3 ? 7 : 8.5, 'font-weight': 700, fill: '#fff', 'font-family': 'Arial,sans-serif' }); t.textContent = ext(f.n).slice(0, 4).toUpperCase() || '?';
@@ -284,14 +286,15 @@ const oops = (e) => { if (e?.name !== 'AbortError' && !e?.quiet) say(e?.message 
 /* ---------- connection ---------- */
 // Two ways lead to the same NAS: straight through Cloudflare (SITE) or by way of Tencent (RELAY). '' = the address of this page.
 const WAYS = location.origin === SITE ? ['', RELAY] : location.origin === RELAY ? ['', SITE] : [''];
-let BASE = null, linking = null, raced = 0; // BASE: the way in use, null = not checked yet
+let BASE = null, linking = null, raced = 0, probing = null; // BASE: the way in use, null = not checked yet
 const full = (b) => b || location.origin, other = (b) => WAYS.find((x) => x !== b) ?? null, keepWay = (b) => { BASE = b; store.set('nas-way', full(b)); };
 const chunkOf = (b) => full(b) === RELAY ? 900 << 10 : 8 << 20; // the relay takes at most 1 MB per request
 async function ping(b) { const j = await (await fetch(b + '/api/ping', { cache: 'no-store', signal: AbortSignal.timeout(7000) })).json(); if (j.nas !== 1) throw 0; return b; }
 async function race() { // both ways fetch the same small piece; the first to finish carries the traffic
   if (WAYS.length < 2 || !token || R || Date.now() - raced < 6e5) return; raced = Date.now();
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15e3), headers = { Authorization: 'Bearer ' + token };
-  try { keepWay(await Promise.any(WAYS.map(async (b) => { const r = await fetch(b + '/api/probe', { cache: 'no-store', signal: ac.signal, headers }); if (!r.ok || (await r.arrayBuffer()).byteLength < 2e5) throw 0; return b; }))); } catch { raced = 0; } finally { clearTimeout(t); ac.abort(); }
+  probing = ac;
+  try { const b = await Promise.any(WAYS.map(async (b) => { const r = await fetch(b + '/api/probe', { cache: 'no-store', signal: ac.signal, headers }); if (!r.ok || (await r.arrayBuffer()).byteLength < 2e5) throw 0; return b; })); if (!R && !ac.signal.aborted) keepWay(b); } catch { raced = 0; } finally { clearTimeout(t); ac.abort(); if (probing === ac) probing = null; }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') race(); });
 function connect() { return linking ||= (async () => { const last = WAYS.find((b) => full(b) === store.get('nas-way')) ?? ''; BASE = await Promise.any(WAYS.map(async (b) => { if (b !== last) await nap(700); return ping(b); })); })().finally(() => { linking = null; }); }
@@ -317,6 +320,7 @@ async function sign(list) { const need = [...new Set(list)].filter((p) => !(urls
 
 /* ---------- sign-in page ---------- */
 function gate(msg) {
+  direct.stop();
   $('app').hidden = true; $('gate').hidden = false; document.querySelectorAll('dialog[open]').forEach((d) => d.close()); closeView(); document.title = visitor ? '文件分享' : '我的网盘';
   const err = h('p.err', { role: 'alert' }, msg || ''), pw = visitor ? h('input.in', { type: 'text', placeholder: '6 位提取码', 'aria-label': '提取码', autocomplete: 'off', maxlength: '6', required: true, value: new URLSearchParams(location.hash.slice(1)).get('c') || '' }) : h('input.in', { type: 'password', placeholder: '访问密码', 'aria-label': '访问密码', autocomplete: 'current-password', required: true });
   const keep = h('input', { type: 'checkbox' }), go = h('button.btn.main', { type: 'submit' }, visitor ? '查看文件' : '进入');
@@ -343,11 +347,103 @@ async function start() {
 const S = { view: 'dir', path: '/', items: [], total: 0, pick: new Set(), last: -1, sort: store.get('nas-sort') || 'n', desc: store.get('nas-desc') === '1', grid: store.get('nas-grid') === '1', q: '', seq: 0 };
 const VIEWS = { dir: ['files', '全部文件'], recent: ['clock', '最近 30 天'], favs: ['star', '收藏'], image: ['image', '图片'], video: ['video', '视频'], audio: ['audio', '音频'], doc: ['doc', '文档'], zip: ['zip', '压缩包'], shares: ['share', '我的分享'], trash: ['trash', '回收站'], set: ['gear', '设置'] };
 const isCat = (v) => ['recent', 'image', 'video', 'audio', 'doc', 'zip'].includes(v);
+// Keep the password, session and signed URL out of the service worker.
+const direct = (() => {
+  const sw = navigator.serviceWorker, pending = new Map(), paths = new Map();
+  let pc, data, generation = 0, due = 0, seq = 0, wait;
+  const ready = () => !visitor && !!token && data?.readyState === 'open' &&
+    sw?.controller?.scriptURL === location.origin + '/nas-lan.js';
+  function stop() {
+    generation++; clearTimeout(wait);
+    const old = pc; pc = data = null; old?.close();
+    for (const p of pending.values()) p.end();
+    paths.clear();
+  }
+  function receive({data:raw}) {
+    if (typeof raw === 'string') {
+      const h = JSON.parse(raw), p = pending.get(h.id);
+      if (!p) return;
+      if (p.sign) return p.end(h.link);
+      if (h.error || !(h.length > 0 && h.length <= p.max) || !Number.isSafeInteger(h.size) ||
+          !/^video\/[\w.+-]+$/.test(h.type)) return p.end();
+      p.chunk = {size:h.size,type:h.type,bytes:new ArrayBuffer(h.length)};
+      return;
+    }
+    const id = new DataView(raw).getUint32(0), p = pending.get(id);
+    if (!p) return;
+    if (!p.chunk || p.at + raw.byteLength-4 > p.chunk.bytes.byteLength) return p.end();
+    new Uint8Array(p.chunk.bytes,p.at).set(new Uint8Array(raw,4)); p.at += raw.byteLength-4;
+    if (p.at === p.chunk.bytes.byteLength) p.end(p.chunk);
+  }
+  sw?.addEventListener('message', e => {
+    if (e.source !== sw.controller || e.data?.enas !== 'read' || !e.ports?.length) return;
+    const {key,from,length} = e.data, url = paths.get(key), port = e.ports[0];
+    if (!url || !ready() || pending.size >= 4) return port.postMessage(null);
+    const id = ++seq, timer = setTimeout(end,4200);
+    function end(result) {
+      clearTimeout(timer); pending.delete(id);
+      port.postMessage(result || null, result ? [result.bytes] : []); port.close();
+    }
+    pending.set(id,{at:0,end,max:length});
+    try { data.send(JSON.stringify({id,url,from,length})); } catch { end(); }
+  });
+  async function connectHome() {
+    if (!sw || !window.RTCPeerConnection || visitor || !token || pc || Date.now()<due ||
+        navigator.connection?.type === 'cellular' || document.hidden) return;
+    const gen = ++generation;
+    due = Date.now()+30000;
+    try {
+      const session = token, b = BASE ?? '';
+      const peer = pc = new RTCPeerConnection({iceServers:[]});
+      wait = setTimeout(() => { if (gen === generation) stop(); },12000);
+      const dc = data = peer.createDataChannel('enas',{ordered:true}); dc.binaryType='arraybuffer';
+      const failed = () => { if (gen === generation) stop(); };
+      dc.onclose = dc.onerror = failed;
+      dc.onmessage = e => { if (gen === generation) try { receive(e); } catch { failed(); } };
+      dc.onopen = () => { if (gen === generation) clearTimeout(wait); };
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      if (gen !== generation || session!==token) return;
+      const res = await fetch(b+'/api/lan',{method:'POST',headers:{Authorization:'Bearer '+session,'Content-Type':'application/json'},
+        body:JSON.stringify({sdp:offer.sdp}),signal:AbortSignal.timeout(6500)});
+      if (!res.ok) throw Error();
+      const {sdp} = await res.json();
+      if (gen !== generation || session!==token) return;
+      await peer.setRemoteDescription({type:'answer',sdp});
+      if (gen === generation) await sw.register('/nas-lan.js',{scope:'/',updateViaCache:'none'});
+    } catch { if(gen===generation) stop(); }
+  }
+  window.nasLocalReady = () => { if (!ready()) connectHome(); return ready(); };
+  window.nasDirectLink = path => new Promise(resolve => {
+    if (!ready() || pending.size >= 4) return resolve(null);
+    const id = ++seq, timer = setTimeout(end,750);
+    function end(link) {
+      clearTimeout(timer); pending.delete(id);
+      resolve(typeof link === 'string' && link.startsWith('/api/f?') ? link : null);
+    }
+    pending.set(id,{sign:true,end});
+    try { data.send(JSON.stringify({id,sign:path})); } catch { end(); }
+  });
+  window.nasVideoURL = url => {
+    if (!ready()) return url;
+    const u = new URL(url,location.origin);
+    if (u.pathname !== '/api/f') return url;
+    const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,'0')).join('');
+    paths.clear(); paths.set(key,u.pathname+u.search);
+    return '/__enas/'+key;
+  };
+  window.addEventListener('pagehide',stop);
+  window.addEventListener('online',() => {due=0; connectHome();});
+  document.addEventListener('visibilitychange',() => { if (!document.hidden) connectHome(); });
+  return {stop,connectHome};
+})();
+
 function enter() {
   $('gate').hidden = true; $('app').hidden = false; $('brand').textContent = visitor ? '文件分享' : '我的网盘';
   $('find').hidden = $('bNew').hidden = $('bUp').hidden = $('disk').hidden = visitor;
   $('nav').replaceChildren(...(visitor ? ['dir'] : ['dir', 'recent', 'favs', 0, 'image', 'video', 'audio', 'doc', 'zip', 0, 'shares', 'trash', 'set']).map((v) => v ? h('button', { type: 'button', 'data-v': v, onclick: () => { $('app').classList.remove('open'); if (v === 'set') settings(); else go(v); } }, ic(VIEWS[v][0]), VIEWS[v][1]) : h('hr')));
   if (visitor) { S.path = '/'; S.view = 'dir'; load(); } else { route(); disk(); pollJobs(); }
+  if (!visitor) direct.connectHome();
   race();
 }
 async function disk() {
@@ -538,24 +634,85 @@ function edit(f, r) {
 let R = null;
 const clock = (t) => { t = Math.floor(t || 0); const s = pad(t % 60), m = Math.floor(t / 60) % 60, o = Math.floor(t / 3600); return o ? `${o}:${pad(m)}:${s}` : `${m}:${s}`; };
 const linkOf = (p, b = BASE) => { const u = urls.get(p); return b != null && u?.[1] > Date.now() ? b + u[0] : null; };
+// Load only the pinned, same-origin Hls.js bundle, and only when native HLS is unavailable.
+let hlsLoading;
+function hlsLibrary() {
+  return hlsLoading ||= new Promise((ok, fail) => {
+    const script = document.createElement('script');
+    script.integrity = 'sha384-OYXwUsBNRex9vwWB4Qxhv5BJQXmysScivKT6Q/AC3xiCOcczxtUcVMrTZ4DbM7M2';
+    script.src = '/hls.min.js';
+    const done = (lib) => { clearTimeout(timer); script.onload = script.onerror = null; script.remove(); if (lib) ok(lib); else { hlsLoading = null; fail(new Error('省流组件加载失败')); } };
+    const timer = setTimeout(() => done(null), 6000);
+    script.onload = () => done(window.Hls); script.onerror = () => done(null);
+    document.head.append(script);
+  });
+}
+// Sign just the active video. Bound both the response header and body wait, including on weak mobile links.
+async function videoSign(path, signal) {
+  const preferred = BASE ?? '', session = token;
+  if (!visitor && window.nasDirectLink && window.nasLocalReady?.()) {
+    const url = await window.nasDirectLink(path);
+    if (signal.aborted || session !== token) return;
+    if (url) { urls.set(path,[url,Date.now()+8*3600e3]); return; }
+  }
+  for (const via of [preferred, other(preferred) ?? preferred]) {
+    if (signal.aborted || session !== token) throw new Error('已取消');
+    const task = new AbortController(), cancel = () => task.abort(), timer = setTimeout(cancel, 4500);
+    signal.addEventListener('abort', cancel, { once: true });
+    try {
+      const res = await fetch(via + '/api/sign', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session }, body: JSON.stringify({ paths: [path] }), signal: task.signal });
+      if (res.status === 401 && token === session && !signal.aborted) { token = null; store.del(KEY()); gate('登录已过期，请重新登录'); return; }
+      if (res.status === 403 || res.status === 404) throw new ApiError('文件已移走或没有访问权限', res.status);
+      if (!res.ok) continue;
+      const url = (await res.json()).urls?.[0];
+      if (signal.aborted || session !== token) return;
+      if (typeof url !== 'string' || !url.startsWith('/api/f?')) continue;
+      urls.set(path, [url, Date.now() + 8 * 3600e3]);
+      if (BASE !== via) keepWay(via);
+      return;
+    } catch (err) { if (err instanceof ApiError) throw err; }
+    finally { clearTimeout(timer); signal.removeEventListener('abort', cancel); }
+  }
+  throw new Error('没有取到播放地址，请检查网络后重试');
+}
 function reel(f) {
+  probing?.abort();
   const list = others(f), org = list.findIndex((x) => x.p === f.p), r = { at: org, muted: store.get('nas-mute') === '1', forced: false, halt: false, fast: false, skim: null }, alive = () => R === r;
   const track = h('div.track'), deck = h('div.deck', { tabindex: '-1' }, track), count = h('b'), fill = h('i'), rail = h('div.rail', {}, fill), time = h('span.time'), pill = h('div.pill', { role: 'status', hidden: true });
   const seek = h('div.seek', { role: 'slider', tabindex: '0', 'aria-label': '播放进度', 'aria-valuemin': '0', 'aria-valuemax': '100' }, rail), bMute = sq('sound', '静音', () => { r.muted = !(r.muted || r.forced); r.forced = false; store.set('nas-mute', r.muted ? '1' : '0'); cur().v.muted = r.muted; ui(); });
-  const wrap = h('div.wrap', {}, deck, h('div.hud', {}, h('div.big', {}, ic('play')), pill, h('div.side', {}, bMute, sq('full', '全屏', whole)), time, seek));
+  const quality = h('button.sq.quality', { type: 'button', hidden: visitor, onclick: changeQuality });
+  const wrap = h('div.wrap', {}, deck, h('div.hud', {}, h('div.big', {}, ic('play')), pill, h('div.side', {}, quality, bMute, sq('full', '全屏', whole)), time, seek));
   // Five slides are reused for the whole list, so memory stays small however far the user swipes.
   const slides = Array.from({ length: 5 }, () => {
-    const v = h('video', { playsinline: true, loop: true, preload: 'none' }), s = { i: null, f: null, v, lvl: 0, tries: 0, back: 0, bad: false, via: null, turned: false, name: h('b'), sub: h('small'), info: h('div.info') };
+    const v = h('video', { playsinline: true, loop: true, preload: 'none' }), s = { i: null, f: null, v, back: 0, bad: false, via: null, turned: false, name: h('b'), sub: h('small'), info: h('div.info') };
     s.el = h('section.slide', { hidden: true }, v, h('i.spin'), h('div.cap', {}, s.name, s.sub), s.info); track.append(s.el);
     v.load(); // runs inside the user's tap: an iPhone then lets this player start with sound later
-    for (const n of ['waiting', 'canplay', 'playing', 'seeking', 'seeked', 'timeupdate', 'durationchange', 'progress']) v.addEventListener(n, () => { if (alive() && s === cur()) { busy(s); ui(); if (v.readyState >= 3) near(); } });
-    v.addEventListener('waiting', () => { if (alive() && s === cur()) watch(s); });
-    v.addEventListener('playing', () => { if (alive() && s === cur() && s.via != null && s.via !== BASE) keepWay(s.via); });
-    v.addEventListener('pause', () => { if (alive() && s === cur() && v.paused && v.hasAttribute('src') && !v.error) { r.halt = true; busy(s); ui(); } });
-    v.addEventListener('loadedmetadata', () => { if (s.back) { v.currentTime = s.back; s.back = 0; } if (!v.videoWidth) dead(s, '浏览器放不了这个视频的画面，请下载后用播放器打开。'); });
+    const current = () => alive() && s === cur() && s.task && !s.bad;
+    for (const n of ['canplay', 'seeked', 'timeupdate', 'durationchange', 'progress']) v.addEventListener(n, () => {
+      if (current()) { busy(s); ui(); }
+    });
+    for (const n of ['waiting', 'stalled', 'seeking']) v.addEventListener(n, () => {
+      if (current() && !r.halt && v.readyState < 3) { busy(s); watch(s); }
+    });
+    v.addEventListener('playing', () => {
+      if (!current() || v.paused) return;
+      s.started = true; r.halt = false; clearWatch(s); busy(s); ui();
+      if (!s.local && s.via != null && s.via !== BASE) keepWay(s.via);
+    });
+    // System controls and backgrounding the app can pause independently of a tap.
+    v.addEventListener('pause', () => {
+      if (!current() || !s.started || !v.paused || v.error || v.ended || v.readyState < 1) return;
+      r.halt = true; clearWatch(s); busy(s); ui();
+    });
+    v.addEventListener('loadedmetadata', () => {
+      if (!current() || v.readyState < 1) return;
+      if (s.back && Number.isFinite(v.duration)) { v.currentTime = Math.max(0, Math.min(s.back, v.duration - .15)); s.back = 0; }
+    });
+    v.addEventListener('loadeddata', () => {
+      if (current() && v.readyState >= 2 && !v.videoWidth) recover(s, true);
+    });
     v.addEventListener('error', () => {
-      if (!alive() || !v.error || !v.hasAttribute('src')) return; const again = s.tries++ < (v.error.code === 2 ? 3 : 1), t = v.currentTime; urls.delete(s.f.p); unload(s); s.via = other(s.via ?? BASE);
-      if (!again) dead(s, '没有放出来。可能是浏览器不支持这个视频的编码，可以下载后用播放器打开。'); else { s.back = t > 1 ? t : 0; if (s === cur()) begin(s); }
+      if (current() && v.error && v.error.code !== 1) recover(s, v.error.code === 3 || v.error.code === 4);
     });
     return s;
   });
@@ -570,41 +727,132 @@ function reel(f) {
     for (const i of want) if (!slides.some((s) => s.i === i)) { const s = free.shift(); unload(s); Object.assign(s, { i, f: list[i], tries: 0, back: 0, bad: false, via: null, turned: false }); s.el.className = 'slide'; s.el.hidden = false; s.el.style.top = (i - org) * 100 + '%'; s.name.textContent = s.f.n; s.sub.textContent = `${size(s.f.s)} · ${when(s.f.m)}`; }
   }
 
-  /* load: the current video alone until it has enough in hand, then the next video and the first picture of the previous one */
-  function unload(s) { s.lvl = 0; s.v.pause(); if (s.v.hasAttribute('src')) { s.v.removeAttribute('src'); s.v.load(); } }
-  function feed(s, lvl) { const u = linkOf(s.f.p, s.via ?? BASE); if (s.bad || s.lvl >= lvl || !u && !s.lvl) return; s.lvl = lvl; s.v.preload = lvl > 1 ? 'auto' : 'metadata'; if (!s.v.hasAttribute('src')) s.v.src = u + '#t=0.001'; }
-  const links = async () => { if (![-1, 0, 1, 2].every((d) => !list[r.at + d] || linkOf(list[r.at + d].p))) await sign(list.slice(Math.max(0, r.at - 8), r.at + 20).map((x) => x.p)); };
-  const rich = (v) => { for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + .5 && v.buffered.end(i) >= Math.min(v.duration - .5, v.currentTime + 12)) return true; return false; };
-  function near() { if (!rich(cur().v)) return; for (const d of [1, -1]) { const s = slides.find((x) => x.i === r.at + d); if (s) feed(s, d === 1 ? 2 : 1); } }
-  const stuck = (s) => alive() && s === cur() && !r.halt && !s.bad && s.v.readyState < 3;
-  function watch(s) { // short of data: first stop the neighbours, then try the other way once, from the same second
-    clearTimeout(r.tn); clearTimeout(r.tw);
-    r.tn = setTimeout(() => { if (stuck(s)) for (const x of slides) if (x !== s) unload(x); }, 700);
-    r.tw = setTimeout(async () => {
-      const b = other(s.via ?? BASE), f = s.f; if (!stuck(s) || s.turned || b == null) return; s.turned = true;
-      try { await ping(b); } catch { return; } if (!stuck(s) || s.f !== f) return;
-      const t = s.v.currentTime; unload(s); s.back = t > 1 ? t : 0; s.via = b; begin(s);
-    }, 8000);
+  // A single video owns the connection. Detach the previous source, including its HLS requests, on swipe.
+  function clearWatch(s) { clearTimeout(s.timer); s.timer = null; }
+  function unload(s) {
+    clearWatch(s); s.started = false;
+    s.task?.abort(); s.task = null;
+    s.hls?.destroy(); s.hls = null;
+    s.v.pause();
+    if (s.v.hasAttribute('src') || s.v.firstChild) { s.v.removeAttribute('src'); s.v.replaceChildren(); s.v.load(); }
   }
-  async function begin(s) { // stays in the same tap as long as the link is known
-    const x = s.f; busy(s); if (s.bad) return;
-    if (!linkOf(x.p)) { try { await links(); } catch (e) { if (alive() && s.f === x) dead(s, e.message); return; } if (!alive() || s.f !== x || s !== cur()) return; }
-    feed(s, 2); if (!r.halt) { play(s); watch(s); }
+  function watch(s) {
+    if (s.timer || r.halt) return;
+    const task = s.task;
+    s.timer = setTimeout(() => {
+      s.timer = null;
+      if (alive() && s === cur() && s.task === task && !r.halt && !s.bad && (s.v.readyState < 3 || s.v.paused)) recover(s);
+    }, s.local ? 3500 : s.lite ? 14000 : 7500);
+  }
+  function indicate(s) {
+    const label = s.lite ? '省流' : '原画';
+    quality.textContent = label; quality.title = quality.ariaLabel = '当前' + label + '，点按切换到' + (s.lite ? '原画' : '省流');
+    const way = s.local ? '家庭直连' : full(s.via ?? BASE) === RELAY ? '腾讯中转' : full(s.via ?? BASE) === SITE ? '固定线路' : '本地';
+    s.sub.textContent = label + ' · ' + way + ' · 原文件 ' + size(s.f.s);
+  }
+  function restart(s, opts) {
+    const back = s.v.currentTime || s.back || 0;
+    unload(s);
+    Object.assign(s, { back, bad: false }, opts); s.el.classList.remove('bad'); s.info.replaceChildren();
+    begin(s); ui();
+  }
+  function changeQuality() {
+    if (visitor) return;
+    const s = cur(); r.prefer = !s.lite;
+    restart(s, { lite: r.prefer, skipLocal: false, via: null, turned: false });
+  }
+  function recover(s, decode = false, retryNetwork = true) {
+    if (!alive() || s !== cur() || !s.task || s.bad) return;
+    if (s.local) {
+      say('家庭直连暂不可用，已切换到外网');
+      return restart(s, { skipLocal: true, lite: !visitor && r.prefer !== false, via: null });
+    }
+    if (s.lite) {
+      const alt = other(s.via);
+      if (!decode && retryNetwork && !s.turned && alt != null) {
+        say('省流线路较慢，正在换线');
+        return restart(s,{lite:true,via:alt,turned:true,skipLocal:true});
+      }
+      say('省流暂不可用，正在尝试原画');
+      return restart(s, { lite: false, via: null, turned:false });
+    }
+    const next = other(s.via);
+    if (!s.turned && next != null) {
+      say('正在换线路，保留播放进度');
+      return restart(s, { via: next, turned: true, skipLocal: true });
+    }
+    dead(s, decode ? '无法解码或读取视频，' + (visitor ? '请下载查看。' : '请尝试切换画质或下载查看。') : '视频加载失败，请检查网络后重试。');
+  }
+  async function begin(s) {
+    const task = s.task = new AbortController(), v = s.v, path = s.f.p;
+    const current = () => alive() && s === cur() && task === s.task;
+    const local = !visitor && !s.skipLocal && window.nasLocalReady?.() === true;
+    s.lite ??= !visitor && (r.prefer ?? (!local || /\.(avi|wmv|flv|ts|rmvb|mpg)$/i.test(path)));
+    s.local = false;
+    busy(s); indicate(s);
+    if (!linkOf(path, '')) {
+      try { await videoSign(path, task.signal); }
+      catch (e) { if (current()) dead(s, e.message); return; }
+      if (!current()) return;
+    }
+    s.via ??= BASE ?? '';
+    const url = linkOf(path, s.via);
+    if (!url) return dead(s, '播放地址已失效，请重试。');
+    v.preload = 'auto'; watch(s);
+    try {
+      if (s.lite) {
+        const playlist = url + '&m=lite';
+        if (v.canPlayType('application/vnd.apple.mpegurl')) v.src = playlist;
+        else {
+          const Lib = await hlsLibrary();
+          if (!current()) return;
+          if (!Lib.isSupported()) return recover(s,false,false);
+          const hls = s.hls = new Lib({ enableWorker: false, maxBufferLength: 12, maxMaxBufferLength: 18, backBufferLength: 8, startPosition: s.back || 0 });
+          hls.on(Lib.Events.ERROR, (_, err) => { if (err.fatal && current()) recover(s,false,err.type === 'networkError'); });
+          hls.attachMedia(v);
+          if (current()) hls.loadSource(playlist);
+        }
+      } else {
+        const source = local ? (window.nasVideoURL?.(url) ?? url) : url;
+        s.local = source !== url;
+        if (s.local) { clearWatch(s); watch(s); }
+        v.src = source + '#t=' + (s.back || 0.001);
+      }
+      if (!current()) return;
+      indicate(s);
+      if (!r.halt) play(s);
+    } catch { if (current()) recover(s,false,false); }
   }
   function play(s) {
-    const v = s.v; if (!v.hasAttribute('src')) return; v.muted = r.muted || r.forced; v.playbackRate = r.fast ? 2 : 1;
-    v.play().catch((e) => { if (e.name !== 'NotAllowedError' || !alive() || s !== cur()) return; if (v.muted) { r.halt = true; busy(s); } else { r.forced = true; play(s); } ui(); });
+    const v = s.v, task = s.task; if (!task || (!v.hasAttribute('src') && !s.hls)) return;
+    v.muted = r.muted || r.forced; v.playbackRate = r.fast ? 2 : 1;
+    watch(s);
+    v.play().catch((e) => {
+      if (!alive() || s !== cur() || s.task !== task || r.halt || e.name === 'AbortError') return;
+      if (e.name !== 'NotAllowedError') return recover(s, e.name === 'NotSupportedError');
+      if (v.muted) { r.halt = true; clearWatch(s); busy(s); say('请点一下画面开始播放'); }
+      else { r.forced = true; play(s); }
+      ui();
+    });
   }
-  function settle() { if (!alive()) return; for (const s of slides) if (s.i != null && Math.abs(s.i - r.at) > 1) unload(s); links().catch(() => {}).then(() => { if (alive()) r.t2 = setTimeout(() => alive() && near(), 1200); }); }
   async function extend(n = 5) { if (r.at < list.length - 4 || !n) return; const had = S.items.length; await loadMore(); if (!alive() || S.items.length === had) return; const have = new Set(list.map((x) => x.p)); list.push(...others(V.f).filter((x) => !have.has(x.p))); lay(); ui(); extend(n - 1); }
-  function dead(s, m) { s.bad = true; s.el.classList.add('bad'); s.el.classList.remove('busy'); s.info.replaceChildren(fi(s.f), h('span', {}, m), h('div.acts', {}, btn('retry', '重试', () => { s.bad = false; s.tries = 0; s.el.classList.remove('bad'); r.halt = false; urls.delete(s.f.p); unload(s); begin(s); ui(); }), btn('down', '下载', () => download([s.f])))); ui(); }
+  function dead(s, m) {
+    s.back = s.v.currentTime || s.back || 0; unload(s);
+    s.bad = true; s.el.classList.add('bad'); s.el.classList.remove('busy');
+    s.info.replaceChildren(fi(s.f), h('span', {}, m), h('div.acts', {}, btn('retry', '重试', () => {
+      r.halt = false; urls.delete(s.f.p);
+      restart(s, { lite: null, via: null, turned: false, skipLocal: false });
+    }), btn('down', '下载', () => download([s.f])))); ui();
+  }
 
   /* act */
   function go(n, ms = 300) {
     if (!list[r.at + n]) { move(rest(), 220); say(n < 0 ? '已经是第一个视频' : '已经是最后一个视频'); return; }
-    cur().v.pause(); r.at += n; r.halt = r.fast = false; r.skim = null; V.f = list[r.at]; clearTimeout(r.t); clearTimeout(r.t2); lay(); begin(cur()); move(rest(), ms); ui(); r.t = setTimeout(settle, ms + 80); extend();
+    unload(cur()); r.at += n; r.halt = r.fast = false; r.skim = null; V.f = list[r.at]; lay();
+    restart(cur(), { lite: null, via: null, back: 0, turned: false, skipLocal: false });
+    move(rest(), ms); extend();
   }
-  function toggle() { const s = cur(); if (s.bad) return; r.halt = !r.halt; if (r.halt) s.v.pause(); else s.v.hasAttribute('src') ? play(s) : begin(s); busy(s); ui(); }
+  function toggle() { const s = cur(); if (s.bad) return; r.halt = !r.halt; if (r.halt) { clearWatch(s); s.v.pause(); } else play(s); busy(s); ui(); }
   function jump(n) { const v = cur().v; if (v.duration) v.currentTime = Math.max(0, Math.min(v.duration - .2, v.currentTime + n)); ui(); }
   async function whole() { const v = cur().v; try { if (document.fullscreenElement) await document.exitFullscreen(); else if (wrap.requestFullscreen) { await wrap.requestFullscreen(); wake(); if (v.videoWidth > v.videoHeight) await screen.orientation?.lock?.('landscape'); } else v.webkitEnterFullscreen?.(); } catch {} }
   function wake() { wrap.classList.remove('calm'); clearTimeout(r.tc); r.tc = setTimeout(() => { if (document.fullscreenElement === wrap && !r.halt) wrap.classList.add('calm'); }, 3000); }
@@ -653,10 +901,10 @@ function reel(f) {
   };
   const hint = h('div.pill.low', {}, (list.length > 1 ? '上下滑动切换视频，' : '') + '长按 2 倍速'); if (store.get('nas-reel') !== '1') { store.set('nas-reel', '1'); wrap.lastChild.append(hint); setTimeout(() => hint.remove(), 4500); }
   const ro = new ResizeObserver(() => { if (!g) move(rest(), 0); });
-  r.end = () => { R = null; ro.disconnect(); clearTimeout(g?.hold); for (const t of [r.t, r.t2, r.tc, r.tn, r.tw]) clearTimeout(t); slides.forEach(unload); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $('view').classList.remove('reel'); };
+  r.end = () => { R = null; ro.disconnect(); clearTimeout(g?.hold); clearTimeout(r.tc); slides.forEach(unload); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $('view').classList.remove('reel'); };
 
   R = r; $('view').classList.add('reel'); $('vhead').replaceChildren(sq('back', '返回', tryClose), count, btn('down', '下载', () => download([V.f]))); $('stage').replaceChildren(wrap); if (!$('view').open) $('view').showModal();
-  deck.focus({ preventScroll: true }); ro.observe(deck); lay(); move(0, 0); ui(); begin(cur()); r.t = setTimeout(settle, 50); extend();
+  deck.focus({ preventScroll: true }); ro.observe(deck); lay(); move(0, 0); ui(); begin(cur()); extend();
 }
 
 /* ---------- uploads ---------- */
